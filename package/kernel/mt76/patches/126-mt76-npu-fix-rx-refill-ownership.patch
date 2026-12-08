@@ -1,0 +1,25 @@
+Subject: [PATCH] wifi: mt76: npu: update RX dma_idx only after refilling buffers
+---
+diff --git a/npu.c b/npu.c
+index ef327bd..49ca51a 100644
+--- a/npu.c
++++ b/npu.c
+@@ -40,6 +40,9 @@ int mt76_npu_fill_rx_queue(struct mt76_dev *dev, struct mt76_queue *q)
+ 		nframes++;
+ 	}
+ 
++	if (nframes)
++		Q_WRITE(q, dma_idx, (q->head + 1) % q->ndesc);
++
+ 	return nframes;
+ }
+ 
+@@ -128,8 +131,6 @@ static int mt76_npu_rx_process_entry(struct napi_struct *napi)
+ 	q->rx_head = NULL;
+ 	q->pending = 0;
+ 
+-	Q_WRITE(q, dma_idx, q->tail);
+-
+ 	return 0;
+ }
+ 
