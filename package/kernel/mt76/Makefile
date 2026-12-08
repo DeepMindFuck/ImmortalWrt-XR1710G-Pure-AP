@@ -399,7 +399,7 @@ define KernelPackage/mt7925u
   $(KernelPackage/mt76-default)
   TITLE:=MediaTek MT7925U wireless driver
   DEPENDS+=+kmod-mt792x-usb +kmod-mt7925-common
-  FILES:= $(PKG_BUILD_DIR)/mt7921/mt7925u.ko
+  FILES:= $(PKG_BUILD_DIR)/mt7925/mt7925u.ko
   AUTOLOAD:=$(call AutoProbe,mt7925u)
 endef
 
