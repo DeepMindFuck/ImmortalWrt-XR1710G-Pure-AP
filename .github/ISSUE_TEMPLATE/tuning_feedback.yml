@@ -1,0 +1,26 @@
+name: Wi-Fi 7 Tuning & Coverage Report / 调优与覆盖实测分享
+description: Share your txpower, channel, MCS rate, and client compatibility results
+title: "[Tuning]: "
+labels: ["tuning"]
+body:
+  - type: input
+    id: client
+    attributes:
+      label: Client Device & OS / 测试终端
+      placeholder: e.g. Wi-Fi 7 laptop / smartphone (2x2 160MHz)
+    validations:
+      required: true
+  - type: input
+    id: settings
+    attributes:
+      label: 5G / 2.4G Settings (channel, width, txpower, country)
+      placeholder: e.g. ch36 EHT160, txpower 19 dBm, country US, chanlist 36-64
+    validations:
+      required: true
+  - type: textarea
+    id: results
+    attributes:
+      label: Measured RSSI, MCS / PHY Rate & Throughput
+      placeholder: Share distance/walls, RSSI, PHY rate, TX PER, and stability notes.
+    validations:
+      required: true

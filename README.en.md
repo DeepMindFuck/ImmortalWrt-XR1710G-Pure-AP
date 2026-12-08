@@ -1,201 +1,94 @@
-<img src="https://avatars.githubusercontent.com/u/53193414?s=200&v=4" alt="logo" width="200" height="200" align="right">
+# ImmortalWrt for Gemtek XR1710G — Pure AP Edition
 
-# ImmortalWrt for Brightspeed / Gemtek: XR1710G & XG2010G
+[简体中文](README.md) · **English**
 
-**English** · [简体中文 →](README.md)
+[![Build Pure AP](https://img.shields.io/github/actions/workflow/status/DeepMindFuck/ImmortalWrt-XR1710G-Pure-AP/build-pure-ap.yml?branch=pure-ap&label=Build%20Pure%20AP)](https://github.com/DeepMindFuck/ImmortalWrt-XR1710G-Pure-AP/actions/workflows/build-pure-ap.yml)
+[![Base Fork](https://img.shields.io/badge/base-naoki66%2FImmortalWrt--for--Gemtek--brightspeed-blue)](https://github.com/naoki66/ImmortalWrt-for-Gemtek-brightspeed)
+[![Kernel](https://img.shields.io/badge/Linux-6.18.66-red)](https://www.kernel.org/)
+[![Wi-Fi 7](https://img.shields.io/badge/MT7996-Wi--Fi%207%20%2B%2010G-orange)]()
+[![License](https://img.shields.io/badge/License-GPL--2.0--only-green)](https://spdx.org/licenses/GPL-2.0-only.html)
 
-[![Build Status](https://img.shields.io/github/actions/workflow/status/naoki66/ImmortalWrt-for-Gemtek-brightspeed/build-firmware.yml?branch=master&label=Build)](https://github.com/naoki66/ImmortalWrt-for-Gemtek-brightspeed/actions/workflows/build-firmware.yml)
-[![Sync Status](https://img.shields.io/github/actions/workflow/status/naoki66/ImmortalWrt-for-Gemtek-brightspeed/sync-upstream.yml?branch=master&label=Sync)](https://github.com/naoki66/ImmortalWrt-for-Gemtek-brightspeed/actions/workflows/sync-upstream.yml)
-[![Upstream](https://img.shields.io/badge/upstream-immortalwrt-blue)](https://github.com/immortalwrt/immortalwrt)
-[![Kernel](https://img.shields.io/badge/kernel-6.18-red)](https://www.kernel.org/)
-[![SoC](https://img.shields.io/badge/SoC-Airoha%20AN7581-orange)]()
-[![License](https://img.shields.io/badge/license-GPL--2.0-green)](https://spdx.org/licenses/GPL-2.0-only.html)
+> Long-term maintained **`pure-ap`** branch forked from [naoki66/ImmortalWrt-for-Gemtek-brightspeed](https://github.com/naoki66/ImmortalWrt-for-Gemtek-brightspeed), built specifically for **Brightspeed / Gemtek XR1710G** (Airoha AN7581 + MT7996 BE19000 Wi-Fi 7 + dual 10GbE) running as a **rock-solid, ultra-lean Pure Layer-2 Bridge Wireless AP**.
 
-> An [ImmortalWrt](https://github.com/immortalwrt/immortalwrt)-based firmware project for the Airoha AN7581 platform. It maintains separate build configs and images for two hardware-isolated Brightspeed/Gemtek devices: the XR1710G (10G Wi-Fi 7 router) and the XG2010G (XG(S)-PON/XE-PON gateway).
+---
 
-**Documentation baseline**: `master` @ `62056707` (verified 2026-11-10). Device profiles, package sets, and feed state are defined by the root-level `*.config` files, [`target/linux/airoha/image/an7581.mk`](target/linux/airoha/image/an7581.mk), and [`feeds.conf.default`](feeds.conf.default). Significant feature, stability, and patch changes are recorded in the [changelog](CHANGELOG.md). The current kernel baseline is `6.18.60` ([`target/linux/generic/kernel-6.18`](target/linux/generic/kernel-6.18)); upstream is merged by a scheduled job, so do not use a pinned commit badge to judge how current a build is.
+## Why Pure AP Edition?
 
-## At a glance
+If you already run a dedicated main router / x86 soft-router (OpenWrt, OPNsense, RouterOS, etc.), turning the XR1710G into a **pure L2 Bridge AP** unlocks its full 10G + Wi-Fi 7 potential with zero routing baggage:
 
-| Device | Role | Seed config | Profile enabled today | Boot scheme / status | Default management URL |
-|--------|------|-------------|-----------------------|----------------------|-------------------------|
-| XR1710G (stock U-Boot layout + chainloader) | 10G Wi-Fi 7 router | [`1710.config`](1710.config) | `gemtek_xr1710g` | [naoki66/Gemtek-brightspeed-chainloader](https://github.com/naoki66/Gemtek-brightspeed-chainloader) | `http://192.168.50.1` |
-| XR1710G (OpenWrt U-Boot UBI layout) | Whole-NAND UBI boot scheme | [`1710.config`](1710.config) | Profile defined, not enabled in the seed | **Not finished: missing trueKey** | `http://192.168.50.1` |
-| XG2010G (1 GiB / 2 GiB auto-detect) | XG(S)-PON gateway | [`2010.config`](2010.config) | `gemtek_xg2010g-ubi` | [naoki66/uboot-an758x](https://github.com/naoki66/uboot-an758x) | `http://192.168.1.1` |
-| Nokia XG-040G-MD / XG-040G-TF (UBI, 512 MiB / 1 GiB auto-detect) | Additional device configs | [`040.config`](040.config) / [`040-tf.config`](040-tf.config) | Separate configs, not built by CI | [naoki66/uboot-an758x](https://github.com/naoki66/uboot-an758x) | `http://192.168.1.1` |
+1. **Zero DHCP / NAT / Firewall conflicts**: Strips `firewall4`, `dnsmasq-full`, `odhcpd`, `ppp/pppoe`, `sqm`, and PON watchdogs; disables `ip_forward` and `bridge-nf-call-*`; disables `multicast_snooping` for seamless AirPlay/HomeKit/mDNS. All 4 Ethernet ports (`wan`, `lan2`, `lan3`, `lan4`) are bridged into `br-lan` with **DHCP management IP** out of the box—plug your uplink into any port.
+2. **Ultra-lean 152-package baseline**: Leaves **~1.68 GB / 1.85 GB RAM free** under load (`Slab ~45 MB`, `/overlay` usage `64 KB`), eliminating memory bloat and OOM crashes.
+3. **Dedicated CPU & IRQ headroom for 10G + Wi-Fi 7**: `ap-irq-rps.sh` isolates `mt7996e` PCIe MSI on CPU0 while offloading Ethernet QDMA IRQs to CPU2/CPU1 with 4-core RPS, eliminating `sched: RT throttling activated` under multi-stream high throughput.
+4. **Cooler, quieter, self-healing 24/7 operation**: Typical CPU temps stay around `51–54°C` with silent fan control (`~930–940 RPM`), `kernel.panic=3` + `panic_on_oops=1` + 24s hardware watchdog auto-recovery, and clean ~35s warm reboots.
+
+---
+
+## Upstream Fixes & Verified Results
+
+Built on `naoki66` commit `475b6b67` + `openwrt/openwrt@7f31e2bf` (`Linux 6.18.66`, `mac80211 7.2-r20`, `mt76 2026-11-27`, `hostapd 2026-08-07`, `busybox 1.38.0-r7`):
+
+| Area | Fix Applied | Verified Impact |
+| :--- | :--- | :--- |
+| **Wi-Fi 7 `hostapd` `POLL_STA`** | Patches `998` & `999` route `NL80211_CMD_PROBE_CLIENT`, `STA_OPMODE_CHANGED`, and `CONN_FAILED` via `bss->ctx` instead of `drv->ctx` on single-wiphy multi-radio drivers (`MT7996`) | 5 GHz + 2.4 GHz `POLL_STA` jumps from **`0/5` silent drops to `10/10` sub-ms `AP-STA-POLL-OK`** |
+| **AN7581 Dual Thermal Zones** | Synced upstream 6.18 regmap thermal patches + fixed `an7581.dtsi` (`#thermal-sensor-cells = <1>` + `cpu_die_thermal`) | Resolves `airoha-thermal` probe `-2`; both `cpu-thermal` and `cpu-die-thermal` active |
+| **5 GHz PA Linearity Calibration** | Documented gradient sweep showing PA saturation at `23–30 dBm` (MCS 1–2 / ~284 Mbps) and sweet spot at **`19 dBm`** | Restores **2401.9 Mbps (EHT-MCS 11)** and **2882.3 Mbps (EHT-MCS 13 / 4096-QAM)** with ~1–1.7% TX PER and zero interface drops over 100+ GB |
+| **IRQ / RT Throttling** | `ap-irq-rps.sh` pins `airoha_eth.0 -> CPU2`, `airoha_eth.4 -> CPU1`, dedicating CPU0 to `mt7996e` | Zero `RT throttling` events; 100% of active Ethernet IRQs offloaded off CPU0 |
+| **`mt76` / Kernel Stability** | Added `mt76.npu_enable` runtime param (`9997`, default `0`), fixed `twt_stats`/`rdd_monitor` Oops (`9996`), `clk-en7523` atomic sleep (`915`), `reg_lock` irqsave (`127`), warm-reboot DMA quiesce (`133`), PPE `n/a` flow stats (`9999-15`), `mac80211` EHT GI bounds (`999`), and `03_wireless` sysupgrade preservation | Zero Oops / Panic / SER resets (`WM 0, WA 0`), clean ~35s warm reboots |
+| **8-Gate Offline Anti-Brick CI** | `scripts/pure-ap/verify-gates.sh` checks ITB, manifest hygiene, rootfs hardening, DTB thermal zones, `hostapd` patches, vermagic, and **ARM64 `objdump` `vmlinux` vs `cfg80211.ko` `struct net_device` offset alignment** | Blocks broken ABI builds before flashing |
+
+---
+
+## Hardware Warning
 
 > [!WARNING]
-> Although the XR1710G and XG2010G share the Airoha AN7581 platform, their partition layouts, device trees, and package sets differ completely. **Never cross-flash their firmware.** On the same device, stock-layout and UBI-layout images also cannot be interchanged because they use different `SUPPORTED_DEVICES` values.
->
-> The XR1710G OpenWrt U-Boot UBI layout is **not finished (missing trueKey)**. The XR1710G currently uses the "stock U-Boot layout + chainloader" scheme; see [Boot scheme and status](#boot-scheme-and-status).
+> **For Gemtek XR1710G with stock U-Boot + [naoki66/Gemtek-brightspeed-chainloader](https://github.com/naoki66/Gemtek-brightspeed-chainloader) ONLY.** Do NOT flash onto XG2010G or unfinished `gemtek_xr1710g-ubi` layouts.
 
-## Contents
+---
 
-[Quick start](#quick-start) · [Supported hardware](#supported-hardware) · [Factory defaults](#factory-defaults) · [Build and release](#build-and-release) · [Flashing and upgrade caveats](#flashing-and-upgrade-caveats) · [Credits](#credits) · [License](#license)
+## Quick Start & Tuning
 
-## Quick start
+1. Flash `*-gemtek_xr1710g-squashfs-sysupgrade.itb` via LuCI or `sysupgrade`.
+2. Connect any rear port (`wan` / `lan2` / `lan3` / `lan4`) to your upstream router/switch. On a clean flash, `br-lan` acquires a management IP via **DHCP** (hostname `XR1710G-AP`).
+3. Configure 5 GHz with `EHT160`, **`txpower 19 dBm`** (sweet spot to avoid PA compression), `chanlist=36-64`, `background_radar=1`, `sae-mixed`, and `disassoc_low_ack=0` (full guide: [docs/wifi7-tuning-guide.md](docs/wifi7-tuning-guide.md)).
+4. Verify live health via SSH: `/usr/libexec/ap-health-check.sh`.
 
-**1. Download and verify an image.** Open the [Releases page](https://github.com/naoki66/ImmortalWrt-for-Gemtek-brightspeed/releases), pick the `*-squashfs-sysupgrade.itb` that exactly matches your device *and* partition layout, and download the matching per-config `sha256sums-<config>` file from the same release. Run this from the directory containing the images:
+---
 
-```bash
-sha256sum -c sha256sums-1710.config   # XR1710G
-sha256sum -c sha256sums-2010.config   # XG2010G
+## Turn This Pure AP Repo into a Full Router Edition with AI (Copy-Paste Prompt)
+
+Want all our `Linux 6.18.66` + `mt76` + `hostapd` `POLL_STA` + DTS + 8-Gate ABI fixes, but in a **Full Router** firmware? Fork this repo and hand it to Claude Code / Codex / Cursor with this prompt (more prompts in [docs/ai-customization-prompts.md](docs/ai-customization-prompts.md)):
+
+```text
+Convert this ImmortalWrt XR1710G Pure AP repository (branch: pure-ap) into a Full Router Edition config
+while strictly preserving 100% of all kernel, mt76, hostapd, DTS, and anti-brick ABI gate fixes:
+1. Keep ALL patches untouched: Linux 6.18.66, an7581.dtsi dual thermal zones, clk-en7523 (915),
+   PPE flow_stats (9999-15), hostapd Wi-Fi 7 POLL_STA (998/999), mt76 (126/127/128/133/134/9995/9996/9997),
+   mac80211 EHT GI check (999), 03_wireless preservation, and kernel.panic=3 / panic_on_oops=1.
+2. Create `1710-full-router.config` (referencing `1710.config` and `1710-pure-ap.config`) that restores
+   firewall4, dnsmasq-full, odhcpd-ipv6only, odhcp6c, ppp/pppoe, luci-app-firewall, and hardware flow offload,
+   while keeping PON packages excluded (passing `scripts/check-gemtek-profile-isolation.sh`).
+3. Update `files/` for router mode: remove `98-pure-ap-network`, remove `ip_forward=0` from `files/etc/sysctl.conf`,
+   restore `99-ppe-reload` when firewall4 is enabled, and keep `ap-irq-rps.sh` CPU2/CPU1 IRQ offloading.
+4. Keep Gates 1, 4, 5, 6, 7 (ARM64 objdump net_device ABI), and 8 active in `scripts/pure-ap/verify-gates.sh`,
+   and add `1710-full-router.config` to `.github/workflows/build-pure-ap.yml`.
 ```
 
-Each release also ships a package manifest so you can inspect what the image contains. When several build configs share one release, use the checksum file that matches your firmware.
+---
 
-**2. Flash.** To upgrade an existing installation, open LuCI → System → Backup / Flash Firmware → Flash image and select the file. For a first flash from stock firmware, or when switching to the UBI layout, read [Flashing and upgrade caveats](#flashing-and-upgrade-caveats) first. On the XG2010G you must confirm the boot state over serial and back up the stock partitions before proceeding. The XR1710G needs the chainloader written first (see [Boot scheme and status](#boot-scheme-and-status)), and its UBI-layout image is currently unusable.
+## Build Locally or via GitHub Actions
 
-**3. Change the credentials immediately.** The `root` account has no password and Wi-Fi uses well-known factory SSIDs and a shared default key. Set the admin password, change the wireless keys and regulatory domain, then check hardware offload and thermal status on the NPU and fan pages.
+- **Cloud build (no Linux box required)**: Fork → **Actions** → **Build XR1710G Pure AP Firmware** → **Run workflow**.
+- **Local Ubuntu 22.04/24.04 build**:
+  ```bash
+  git clone -b pure-ap https://github.com/DeepMindFuck/ImmortalWrt-XR1710G-Pure-AP.git
+  cd ImmortalWrt-XR1710G-Pure-AP
+  bash scripts/pure-ap/build-local.sh
+  ```
 
-## Supported hardware
+---
 
-### Hardware and configuration comparison
+## Acknowledgments & License
 
-| Item | XR1710G | XG2010G | Nokia XG-040G-MD | Nokia XG-040G-TF |
-|------|---------|---------|------------------|------------------|
-| **Role** | 10G Wi-Fi 7 router | XG(S)-PON gateway | XG(S)-PON gateway | XG(S)-PON gateway |
-| **SoC** | Airoha AN7581GT (1.3 GHz quad-core + 8-core NPU) | Airoha AN7581 / EN7581 | Airoha AN7581 / EN7581 | Airoha AN7581 / EN7581 |
-| **Memory** | 2 GiB DDR4 | 1 GiB DDR4; auto-detects 2 GiB hardware mods | 512 MiB / auto-detects 1 GiB hardware mods | 512 MiB / auto-detects 1 GiB hardware mods |
-| **Flash** | 512 MiB SPI-NAND | 512 MiB SPI-NAND (W25N04KV) | 256 MiB SPI-NAND (`all_flash` 0x10000000) | Same as MD |
-| **Ethernet** | 2×10G RTL8261BE + 2×1G AN7581 | 2×10G RTL8261N + 1×2.5G EN8811H + 1G switch ports | 1×2.5G EN8811H + 3×1G switch ports (lan2-lan4) | Same as MD |
-| **Optical access** | None (Ethernet-only) | EN7572 xPON front end | EN7572 xPON front end | EN7572 xPON front end |
-| **Wireless** | MT7996AV BE19000, tri-band 1376 / 5760 / 11520 Mbps | None | None | None |
-| **USB** | None | None | 2 USB ports | None |
-| **Fan / power** | NCT7802 PWM fan; 12 V 5 A | — | — | — |
-| **Device tree** | [`an7581-xr1710g.dts`](target/linux/airoha/dts/an7581-xr1710g.dts) (plus an unfinished UBI-layout DTS) | [`an7581-gemtek-xg2010g-ubi.dts`](target/linux/airoha/dts/an7581-gemtek-xg2010g-ubi.dts) | [`an7581-nokia_xg-040g-md-ubi.dts`](target/linux/airoha/dts/an7581-nokia_xg-040g-md-ubi.dts) | [`an7581-nokia_xg-040g-tf-ubi.dts`](target/linux/airoha/dts/an7581-nokia_xg-040g-tf-ubi.dts) |
-| **Seed config** | [`1710.config`](1710.config) | [`2010.config`](2010.config) | [`040.config`](040.config) | [`040-tf.config`](040-tf.config) |
-| **Boot / status** | Stock U-Boot + chainloader; UBI layout unfinished (missing trueKey) | naoki66/uboot-an758x; built by CI | naoki66/uboot-an758x; supplied config, not built by CI | Same as MD |
-| **Default management URL** | `http://192.168.50.1` | `http://192.168.1.1` | `http://192.168.1.1` | `http://192.168.1.1` |
+Deep thanks to [naoki66/ImmortalWrt-for-Gemtek-brightspeed](https://github.com/naoki66/ImmortalWrt-for-Gemtek-brightspeed), [naoki66/Gemtek-brightspeed-chainloader](https://github.com/naoki66/Gemtek-brightspeed-chainloader), [naoki66/luci-app-airoha](https://github.com/naoki66/luci-app-airoha), [ImmortalWrt](https://github.com/immortalwrt/immortalwrt), [OpenWrt](https://github.com/openwrt/openwrt), [openwrt/mt76](https://github.com/openwrt/mt76), [iscle/openwrt](https://github.com/iscle/openwrt), [YYH2913/openwrt](https://github.com/YYH2913/openwrt), [hurrian/openwrt-w1700k](https://github.com/hurrian/openwrt-w1700k), [lvcdy/openwrt_xr1710g](https://github.com/lvcdy/openwrt_xr1710g), [Gilly1970/Gemtek-W1700K](https://github.com/Gilly1970/Gemtek-W1700K), and all upstream kernel/wireless patch authors (John Crispin, Shayne Chen, liujixings, Lorenzo Bianconi, Zhao Li).
 
-> Values come from each board DTS, [`an7581.mk`](target/linux/airoha/image/an7581.mk), and the root-level `*.config` files; "—" means the repo gives no value. The XR1710G radios use MT7976GN / MT7977BN / MT7977AN; their peak rates are theoretical 802.11be PHY figures totalling about 18.66 Gbps (BE19000 class). Exact MCS notation is 1375 / 5765 / 11530 Mbps - only a rounding difference. Sources: [D-Link DPN-BE19000GR](https://www.dlink.com.sg/products/be19000-tri-band-10g-wi-fi-7-router), [WikiDevi Brightspeed XR1710G](https://wikidevi.wi-cat.ru/Brightspeed_XR1710G), [MediaTek Filogic 880](https://www.mediatek.com/zh-tw/products/broadband-wifi/mediatek-filogic-880).
-
-`1710.config` currently sets `CONFIG_TARGET_MULTI_PROFILE is not set`, so one build produces only the `gemtek_xr1710g` image; `2010.config` enables only `gemtek_xg2010g-ubi`. The CI `config_seed` input accepts just `1710.config` and `2010.config` (default: `1710.config`).
-
-### Boot scheme and status
-
-> Maintainer note (2026-11-10): boot implementations live in separate repositories. This table maps them to the firmware configs here.
-
-| Device / layout | Boot implementation | Status |
-|-----------------|---------------------|--------|
-| XR1710G (stock U-Boot layout + chainloader) | [naoki66/Gemtek-brightspeed-chainloader](https://github.com/naoki66/Gemtek-brightspeed-chainloader) | Current scheme; preserves the stock first 6 MiB and writes a 1 MiB chainloader slot at NAND `0x600000` |
-| XR1710G (OpenWrt U-Boot UBI layout) | Requires rebuilding the boot area from `0x0` | **Not finished: missing trueKey**; do not flash images for this layout |
-| XG2010G (1 GiB / 2 GiB auto-detect) | [naoki66/uboot-an758x](https://github.com/naoki66/uboot-an758x) (`xg2010g` / `xg2010g-2g`) | In use |
-| Nokia XG-040G-MD / XG-040G-TF (UBI, 512 MiB / 1 GiB auto-detect) | [naoki66/uboot-an758x](https://github.com/naoki66/uboot-an758x) (`xg-040g-md` / `xg-040g-tf` and `-1g` targets) | In use |
-
-> [!WARNING]
-> The XR1710G OpenWrt U-Boot UBI layout is not finished (missing trueKey). Use only the "stock U-Boot layout + chainloader" scheme today and do not flash `gemtek_xr1710g-ubi` images. XG2010G and Nokia devices boot via `naoki66/uboot-an758x`; its boot-area layout differs from the chainloader scheme, so the two must not be mixed.
-
-## Factory defaults
-
-| Item | XR1710G | XG2010G |
-|------|---------|---------|
-| Management URL | `http://192.168.50.1` or `http://immortalwrt.lan` | `http://192.168.1.1` or `http://immortalwrt.lan` |
-| Username / password | `root` / no password | `root` / no password |
-| Wireless SSIDs | `ImmortalWrt-2G`, `ImmortalWrt-5G`, `ImmortalWrt-6G` | N/A |
-| Wireless key | Shared `12345678` | N/A |
-| Encryption | 2.4 GHz WPA2 (`psk2`), 5 GHz WPA2/WPA3 (`sae-mixed`), 6 GHz WPA3 (`sae`) | N/A |
-| Regulatory domain | `US` (see [03_wifi_defaults](package/network/config/airoha-an7581-mt7996-board/files/etc/board.d/03_wifi_defaults)) | N/A |
-
-IPv6 uses SLAAC/EUI-64 with DHCPv6/NDP and RA DNS/extra flags disabled to reduce compatibility problems on Chinese ISP networks.
-
-> [!WARNING]
-> Factory credentials are public knowledge. Change the root password and wireless keys on first login, and review the firewall and SSH settings before exposing the device to the internet.
-
-## Build and release
-
-### Seed configs
-
-| File | Target profile | Purpose |
-|------|----------------|---------|
-| [`1710.config`](1710.config) | `DEVICE_gemtek_xr1710g` | XR1710G stock layout, CI default |
-| [`2010.config`](2010.config) | `DEVICE_gemtek_xg2010g-ubi` | XG2010G UBI layout, 1 GiB / 2 GiB auto-detect |
-| [`040.config`](040.config) | `DEVICE_nokia_xg-040g-md-ubi` | Nokia XG-040G-MD, additional config (512 MiB / 1 GiB auto-detect) |
-| [`040-tf.config`](040-tf.config) | `DEVICE_nokia_xg-040g-tf-ubi` | Nokia XG-040G-TF, additional config (512 MiB / 1 GiB auto-detect) |
-
-`make defconfig` and `make menuconfig` never rewrite these seed files; they are copied with `cp <config> .config`. CI exposes only the first two as `config_seed` choices.
-
-### Local build
-
-```bash
-git clone https://github.com/naoki66/ImmortalWrt-for-Gemtek-brightspeed.git
-cd ImmortalWrt-for-Gemtek-brightspeed
-./scripts/feeds update -a
-./scripts/feeds install -a
-bash scripts/fix-stale-golang-host.sh
-cp 1710.config .config          # or 2010.config / 040.config / 040-tf.config
-make defconfig
-bash scripts/set-build-version.sh .config
-make -j$(nproc) world 2>&1 | tee build.log
-bash scripts/summarize-build-errors.sh build.log
-```
-
-> [!NOTE]
-> `make defconfig` and `make menuconfig` only modify `.config`. If you run either command, re-run `bash scripts/set-build-version.sh .config` before building so that `CONFIG_VERSION_*`, `CONFIG_TARGET_HOSTNAME`, `CONFIG_EXTRA_IMAGE_NAME`, and related build metadata are restored before `make world`.
-
-Build environment: GNU/Linux (Debian 11+ recommended), AMD64, at least 4 GB RAM and 25 GB free disk (parallel builds benefit from more). See the [OpenWrt build system guide](https://openwrt.org/docs/guide-developer/build-system/install-buildsystem) for the dependency list.
-
-The build pipeline runs `cp <config> .config && make defconfig && bash scripts/set-build-version.sh .config`: version fields are written **after** `defconfig` so defaults cannot overwrite them. [`scripts/set-build-version.sh`](scripts/set-build-version.sh) also writes the build date and commit hash visible in LuCI. Image filenames keep only `date-repo-commit`, while the full `date-repo-commit-upstream-commit` goes into `CONFIG_VERSION_CODE`, visible on the LuCI status page and in `/etc/openwrt_release`. To include the revision in filenames, run `VERSION_CODE_FILENAMES=y bash scripts/set-build-version.sh .config`.
-
-### Download files
-
-| Layout | sysupgrade filename |
-|--------|---------------------|
-| XR1710G stock layout | `immortalwrt-naoki66-YYYYMMDD-<repo-hash>-airoha-an7581-gemtek_xr1710g-squashfs-sysupgrade.itb` |
-| XR1710G OpenWrt U-Boot UBI layout (**not finished, do not flash**) | `immortalwrt-naoki66-YYYYMMDD-<repo-hash>-airoha-an7581-gemtek_xr1710g-ubi-squashfs-sysupgrade.itb` |
-| XG2010G UBI layout | `immortalwrt-naoki66-YYYYMMDD-<repo-hash>-airoha-an7581-gemtek_xg2010g-ubi-squashfs-sysupgrade.itb` |
-
-The XR1710G UBI layout is **not finished (missing trueKey)**; even if enabling the `gemtek_xr1710g-ubi` profile produces an image, do not flash it. Use the "stock U-Boot layout + chainloader" scheme instead. Every release also ships a package manifest and per-config `sha256sums-<config>` files.
-
-## Flashing and upgrade caveats
-
-> [!WARNING]
-> **XR1710G boot**: stock-layout firmware must be booted with [naoki66/Gemtek-brightspeed-chainloader](https://github.com/naoki66/Gemtek-brightspeed-chainloader) (preserves the stock first 6 MiB, chainloader at NAND `0x600000`). The OpenWrt U-Boot UBI layout is not finished (missing trueKey); do not flash `gemtek_xr1710g-ubi` images. XG2010G and Nokia devices use [naoki66/uboot-an758x](https://github.com/naoki66/uboot-an758x) — never mix the two boot layouts.
-
-> [!WARNING]
-> **First flash on XG2010G**: confirm the current boot state over serial and make a verified read-only backup of the stock NAND / critical partitions. Upgrade only the matching `ubi` partition; preserve `bootloader`, `uenv`, `dsd`, and `reserved_bmt`. Never use an XR1710G image or partition table on the XG2010G, and never force an upgrade from the legacy `0x00600000` layout.
-
-> [!WARNING]
-> **Upgrading across versions**: LuCI's "Keep settings" does not preserve packages you installed later. Back up your configuration and record installed packages (`apk list --installed` or the LuCI installed-packages list) before upgrading, then reinstall anything that is not preinstalled (for example `luci-app-adguardhome`). Use packages that match the new firmware and never restore `kmod-*` modules from an older kernel.
-
-## Credits
-
-### Upstream firmware
-
-- [immortalwrt/immortalwrt](https://github.com/immortalwrt/immortalwrt) - ImmortalWrt main project
-- [immortalwrt/luci](https://github.com/immortalwrt/luci) - LuCI web interface
-- [immortalwrt/packages](https://github.com/immortalwrt/packages) - Community package feed
-- [openwrt/routing](https://github.com/openwrt/routing) - OpenWrt routing packages
-- [openwrt/mt76](https://github.com/openwrt/mt76) - MediaTek WiFi driver
-
-### Reference projects
-
-- [YYH2913/openwrt](https://github.com/YYH2913/openwrt) - XR1710G 6.18 kernel integration reference
-- [hurrian/openwrt-w1700k](https://github.com/hurrian/openwrt-w1700k) - XR1710G PCIe 3.0 x2 patch reference (912 Gen3 link negotiation)
-- [lvcdy/openwrt_xr1710g](https://github.com/lvcdy/openwrt_xr1710g) - Early XR1710G porting reference (partition table, PHY configuration)
-- [Gilly1970/Gemtek-W1700K](https://github.com/Gilly1970/Gemtek-W1700K) - Airoha fan control and FlowSense (commit `db3f1c8`)
-- [pbs05/uboot-an758x](https://github.com/pbs05/uboot-an758x) - Upstream reference for the OpenWrt U-Boot and whole-NAND UBI boot scheme; later forked into [naoki66/uboot-an758x](https://github.com/naoki66/uboot-an758x)
-- [naoki66/uboot-an758x](https://github.com/naoki66/uboot-an758x) - U-Boot / UBI boot implementation used by XG2010G and Nokia XG-040G-MD / XG-040G-TF
-
-### XG2010G / Nokia XG-040G-MD / XG-040G-TF PON drivers and user space
-
-- [pbs05/openwrt-pon-drivers](https://github.com/pbs05/openwrt-pon-drivers) - Early 6.18 PON driver; later forked into [naoki66/openwrt-pon-drivers](https://github.com/naoki66/openwrt-pon-drivers)
-- [pbs05/openwrt-pon-userspace](https://github.com/pbs05/openwrt-pon-userspace) - Early 6.18 PON driver; later forked into [naoki66/OpenWrt_ONU_CONFIG](https://github.com/naoki66/OpenWrt_ONU_CONFIG)
-
-### LuCI application sources
-
-**[naoki66/luci-app-airoha](https://github.com/naoki66/luci-app-airoha)** is the main source of Airoha-specific LuCI apps in this firmware, providing `luci-app-airoha-npu`, `luci-app-airoha-fancontrol`, `luci-app-netmode` and more. The exact preinstalled set is defined by the root-level `*.config` files.
-
-Other sources:
-
-- [sirpdboy/luci-app-lucky](https://github.com/sirpdboy/luci-app-lucky) - Lucky multi-purpose tool
-
-## License
-
-[GPL-2.0-only](https://spdx.org/licenses/GPL-2.0-only.html), inherited from ImmortalWrt.
-
-## Support
-
-If this firmware is useful to you, you can buy the author a coffee.
-
-<img src="c6ea388c976395326514814f80d512d5.png" alt="WeChat donation QR code" width="300">
+Licensed under **[GPL-2.0-only](https://spdx.org/licenses/GPL-2.0-only.html)**.

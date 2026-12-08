@@ -1,39 +1,17 @@
 # Security Policy
 
-OpenWrt security maintenance relies on volunteers. You can help by submitting
-pull requests to fix vulnerabilities or backport security fixes.
+## Pure L2 Bridge AP Security Model
 
-See also the [OpenWrt security documentation](https://openwrt.org/docs/guide-developer/security).
+This branch is intentionally designed as a **pure Layer-2 Bridge Wireless AP** placed behind a trusted primary router or firewall:
 
-## Supported versions
+- L3 IP forwarding (`ip_forward`, `ipv6.conf.all.forwarding`) is disabled by default.
+- No DHCP server (`dnsmasq`), DNS server, UPnP, or WAN-facing routing services are installed.
+- Only SSH (`dropbear`) and LuCI (`uhttpd`) listen on the management bridge (`br-lan`).
+- **Recommendations for deployment**:
+  1. Set a strong root password immediately on first boot and switch Dropbear to SSH key-only authentication.
+  2. Never expose the AP directly to the public internet (WAN).
+  3. If you host untrusted guest/IoT devices on the same AP, either isolate them via VLANs on your upstream switch/router or apply optional bridge `nftables` rules (see `docs/flashing-and-failsafe.md`).
 
-Security fixes cover the main development branch and the latest stable release
-series. A stable series reaches End of Life when the next major release is
-published and receives no further security fixes. Use the latest minor release
-or a recent snapshot; not every security fix receives a CVE or advisory.
+## Reporting a Vulnerability
 
-## Reporting vulnerabilities
-
-You MUST use public issues or better a public pull request if:
-
-- The vulnerability is already public.
-- The fix only requires updating packages or backporting a public patch.
-- The attack requires physical access.
-
-You SHOULD use public issues or better a public pull request if the security issue:
-
-- Affects a rarely used package.
-- Requires an unusual configuration.
-
-Report other, non-public vulnerabilities privately through GitHub Security
-Advisories in the affected repository:
-
-- [Main OpenWrt repository](https://github.com/openwrt/openwrt/security/advisories/new)
-- [LuCI](https://github.com/openwrt/luci/security/advisories/new)
-- [Packages](https://github.com/openwrt/packages/security/advisories/new)
-
-Alternatively, email [contact@openwrt.org](mailto:contact@openwrt.org).
-
-Include the affected version, configuration, and steps to reproduce.
-Priority goes to vulnerabilities
-affecting default configurations, popular packages, or commonly used settings.
+Please open a GitHub Security Advisory or contact the repository maintainer via GitHub instead of posting sensitive exploit details publicly.

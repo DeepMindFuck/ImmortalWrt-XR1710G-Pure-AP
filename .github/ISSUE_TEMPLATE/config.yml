@@ -1,9 +1,8 @@
----
 blank_issues_enabled: true
 contact_links:
-  - name: ImmortalWrt community
-    url: https://t.me/ctcgfw_openwrt_discuss
-    about: Consider reaching out to our community to get help. ImmortalWrt is a complex software project with many pitfalls; there is a good chance someone can help you solve your issue in no time.
-  - name: OpenWrt documentation
-    url: https://openwrt.org/docs/start
-    about: The OpenWrt documentation contains a lot of valuable information.
+  - name: Upstream Base Repository (naoki66)
+    url: https://github.com/naoki66/ImmortalWrt-for-Gemtek-brightspeed
+    about: Upstream ImmortalWrt for Brightspeed / Gemtek XR1710G & XG2010G
+  - name: XR1710G Chainloader Guide
+    url: https://github.com/naoki66/Gemtek-brightspeed-chainloader
+    about: Stock U-Boot partition chainloader required before flashing XR1710G

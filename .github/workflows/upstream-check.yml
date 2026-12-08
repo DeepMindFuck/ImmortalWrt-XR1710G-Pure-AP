@@ -1,0 +1,30 @@
+name: Check Upstream Updates (Read-Only)
+
+on:
+  schedule:
+    - cron: '0 2 * * 1'
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Compare upstream heads
+        run: |
+          git remote add naoki66 https://github.com/naoki66/ImmortalWrt-for-Gemtek-brightspeed.git || true
+          git remote add openwrt https://github.com/openwrt/openwrt.git || true
+          git fetch --depth=50 naoki66 master
+          git fetch --depth=50 openwrt main
+          echo "### Latest naoki66/ImmortalWrt-for-Gemtek-brightspeed commits" >> "$GITHUB_STEP_SUMMARY"
+          echo '```text' >> "$GITHUB_STEP_SUMMARY"
+          git log --oneline -n 10 naoki66/master >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          echo "### Latest openwrt/openwrt main commits (airoha / mt76 / hostapd / mac80211)" >> "$GITHUB_STEP_SUMMARY"
+          echo '```text' >> "$GITHUB_STEP_SUMMARY"
+          git log --oneline -n 15 openwrt/main -- target/linux/airoha package/kernel/mt76 package/network/services/hostapd package/kernel/mac80211 >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"

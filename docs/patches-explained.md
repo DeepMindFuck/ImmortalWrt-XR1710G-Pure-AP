@@ -1,0 +1,49 @@
+# 核心补丁逐条详解与复用指南（Patches Explained）
+
+本文档列出本分支在 `naoki66/ImmortalWrt-for-Gemtek-brightspeed`（`475b6b67`）之上引入与重基的全部关键修复补丁，方便其他 OpenWrt / ImmortalWrt / MT7996 开发者理解原理或直接 `cherry-pick`。
+
+---
+
+## 一、`hostapd` Wi-Fi 7 单 wiphy 多射频事件路由修复（原创核心）
+
+| 文件 | 目标源码 | 解决的问题 |
+| :--- | :--- | :--- |
+| `package/network/services/hostapd/patches/998-nl80211-use-bss-ctx-for-ap-events.patch` | `src/drivers/driver_nl80211_event.c` | 在 Wi-Fi 7（`CONFIG_IEEE80211BE`）单 wiphy 多射频驱动（如 MT7996）中，`hostapd` 通过 `can_share_drv()` 让 2.4G/5G/6G 共享同一个 `struct wpa_driver_nl80211_data (drv)`，而 `drv->ctx` 恒指向首个射频（通常是 2.4G `phy0.0-ap0`）。`do_process_drv_event()` 虽然已由 `NL80211_ATTR_IFINDEX` 查出精确的 `struct i802_bss *bss`，但 `nl80211_client_probe_event`（`POLL_STA`）、`nl80211_sta_opmode_change_event`、`nl80211_connect_failed_event` 三个处理函数错误地把事件发往了 `drv->ctx`，导致 5G 终端的 `AP-STA-POLL-OK` 全部落进 2.4G 接口并因 `ap_get_sta() == NULL` 静默丢弃。本补丁改为派发到 `bss->ctx` |
+| `package/network/services/hostapd/patches/999-nl80211-do-not-match-wiphy-when-ifidx-set.patch` | `src/drivers/driver_nl80211_event.c` | 当某些驱动以独立 `drv` 实例共享同一 `wiphy` 且事件带 `NL80211_ATTR_IFINDEX` 无 `NL80211_ATTR_WDEV` 时，限制 `nl80211_get_event_bss()` 的 `wiphy_idx` 回退仅在 `ifidx == -1` 时生效，防止首接口吞掉其他射频的事件 |
+
+**验证方式**：对 5G 与 2.4G 活跃终端分别下发 `POLL_STA <mac>`，均应稳定返回 `<3>AP-STA-POLL-OK <mac>`（修复前 5G 恒为 `0/5` 超时，修复后双频实测 `10/10` 亚毫秒命中）。
+
+---
+
+## 二、Airoha AN7581 内核、设备树与时钟修复
+
+| 文件 | 来源 / 归属 | 解决的问题 |
+| :--- | :--- | :--- |
+| `target/linux/airoha/dts/an7581.dtsi` | 本分支适配 `openwrt` 6.18 thermal 驱动 | 将 `thermal-sensor@1efbd000` 的 `#thermal-sensor-cells` 由 `<0>` 改为 `<1>`，并新增只读 `cpu_die_thermal`（`thermal-sensors = <&thermal 1>`），解决升级上游 6.18 regmap 热驱动后 `airoha-thermal` probe 返回 `-2` 的问题，同时获得 `cpu-thermal` 与 `cpu-die-thermal` 双温区 |
+| `target/linux/airoha/patches-6.18/915-clk-en7523-do-not-sleep-in-en7581-pcie-disable.patch` | John Crispin（重基至 regmap 版） | `en7581_pci_disable()` 在持有时钟自旋锁且关中断的原子上下文运行，删除其中的 `usleep_range(1000, 2000)`，消除 `BUG: scheduling while atomic` |
+| `target/linux/airoha/patches-6.18/9999-15-net-airoha-report-unsupported-ppe-flow-stats.patch` | liujixings | 当 EN7581 MT7996 NPU 固件不支持 `PPE_FUNC_SET_WAIT_FLOW_STATS_SETUP` 时，在 `/sys/kernel/debug/ppe/{summary,entries}` 输出 `flow_stats: unsupported by firmware` 与 `n/a`，而非易误导的 `0 packets / 0 bytes` |
+| `target/linux/airoha/patches-6.18/260-*`、`262-*`、`402-09-*` | `openwrt/openwrt@7f31e2bf` | 上游 Airoha AN7581/AN7583 regmap 与多温区 ADC 串行化热驱动补丁 |
+
+---
+
+## 三、`mt76` / `mt7996e` 与 `mac80211` 驱动修复
+
+| 文件 | 来源 / 归属 | 解决的问题 |
+| :--- | :--- | :--- |
+| `package/kernel/mt76/patches/9996-wifi-mt76-mt7996-fix-twt-stats-and-rdd-oops.patch` | 社区修复重基至 `mt76 2026-11-27` | 修复读取 `/sys/kernel/debug/ieee80211/phy0/mt76/{twt_stats,rdd_monitor}` 时 `dev_get_drvdata(s->private)` 错误解引用导致的内核 Oops |
+| `package/kernel/mt76/patches/9997-wifi-mt76-add-npu-enable-param.patch` | 本分支原创 | 为 `mt76.ko` 新增内核模块参数 `npu_enable`（默认 `1`，纯 AP 通过 `/etc/modules.d/mt7996e` 设为 `0`），允许在不重编固件的前提下自由开关 Airoha NPU 无线卸载与直连 PCIe DMA |
+| `package/kernel/mt76/patches/126-mt76-npu-fix-rx-refill-ownership.patch` | 重基适配 `10be1829` | 修正 NPU RX 队列重填归属权 |
+| `package/kernel/mt76/patches/127-wifi-mt76-mt7996-reg_lock-irqsave-prevent-AP-panic.patch` | Shayne Chen (MediaTek) | 将 `dev->reg_lock` 改为 `spin_lock_irqsave/irqrestore`，防止硬中断重入寄存器重映射窗口触发 Asynchronous SError AP Panic |
+| `package/kernel/mt76/patches/128-wifi-mt76-mt7996-npu-reset-and-ser-recovery.patch` | 重基适配 `10be1829` | 全芯片复位与 L1 SER 恢复后正确重启 NPU |
+| `package/kernel/mt76/patches/133-mt7996-reset-before-master-and-quiesce-on-shutdown.patch` | `iscle/openwrt` PR #2 适配 | 探测前先复位共享射频；关机/软重启时清除双接口 Bus Master 防止热重启遗留 DMA 异常 |
+| `package/kernel/mt76/patches/134-mt7996-use-five-second-channel-MIB-query-deadline.patch` | 重基适配 `10be1829` | 放宽信道 MIB 查询超时阈值至 5 秒，降低高负载下误超时 |
+| `package/kernel/mac80211/patches/subsys/999-wifi-mac80211-reject-invalid-EHT-guard-intervals.patch` | Zhao Li（Linux 6.18.66 backport） | 在 `ieee80211_calc_rx_airtime()` 拦截超出 `NL80211_RATE_INFO_EHT_GI_3_2` 的非法 EHT GI，防止越界查表 |
+
+---
+
+## 四、板级脚本与纯 AP 工程加固
+
+- `package/network/config/airoha-an7581-mt7996-board/files/etc/uci-defaults/03_wireless`：升级保留配置时检测到 `wireless.radio0` 已存在即直接退出，防止覆写用户信道与射频开关。
+- `files/usr/libexec/ap-irq-rps.sh` + `files/etc/hotplug.d/iface/95-ap-irq-rps` + `files/etc/rc.local`：隔离 `mt7996e`（CPU0）与 `airoha_eth.0`（CPU2）/ `airoha_eth.4`（CPU1）硬中断并配置 `wan/lan2/cpu` 四核 RPS。
+- `files/etc/uci-defaults/98-pure-ap-network` & `99-pure-ap-services`：首次刷机自动配好 4 口全桥接 DHCP 管理口，保留配置升级不覆写；缺主题自动回退 `/luci-static/bootstrap`。
+- 移除 `99-kernel-oops-debug.conf`（防止覆盖 `kernel.panic=3`）与 `pon-link-watchdog`（XR1710G 无 PON 硬件）。

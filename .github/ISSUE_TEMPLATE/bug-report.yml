@@ -1,93 +1,31 @@
-name: Bug report
-description: Create a bug report to help us improve
-labels:
-  - bug
+name: Bug Report / 故障反馈
+description: Report a kernel crash, Wi-Fi issue, or build failure on XR1710G Pure AP
+title: "[Bug]: "
+labels: ["bug"]
 body:
   - type: textarea
-    id: description
+    id: summary
     attributes:
-      label: Describe the bug
-      description: A clear and concise description of the bug.
+      label: Problem Description / 问题描述
+      placeholder: Describe what happened and how to reproduce it.
     validations:
       required: true
   - type: input
-    id: version
+    id: firmware
     attributes:
-      label: ImmortalWrt version
-      description: |
-        The ImmortalWrt release or commit hash where this bug occurs (use command below).
-        ```. /etc/openwrt_release && echo $DISTRIB_REVISION```
-    validations:
-      required: true
-  - type: input
-    id: release
-    attributes:
-      label: ImmortalWrt release
-      description: |
-        The ImmortalWrt release or commit hash where this bug occurs (use command below).
-        ```. /etc/openwrt_release && echo $DISTRIB_RELEASE```
-    validations:
-      required: true
-  - type: input
-    id: target
-    attributes:
-      label: ImmortalWrt target/subtarget
-      description: |
-        The ImmortalWrt target and subtarget where this bug is observed (use command below).
-        ```. /etc/openwrt_release && echo $DISTRIB_TARGET```
-    validations:
-      required: true
-  - type: input
-    id: device
-    attributes:
-      label: Device
-      description: |
-        The device exhibiting this bug (if unsure, use command below).
-        ```cat /tmp/sysinfo/model```
-    validations:
-      required: true
-  - type: dropdown
-    id: image_kind
-    attributes:
-      label: Image kind
-      options:
-        - Official downloaded image
-        - Self-built image
+      label: Firmware Version & Config Seed / 固件版本与配置
+      placeholder: e.g. v6.18.66-ap-r1 / 1710-pure-ap.config
     validations:
       required: true
   - type: textarea
-    id: reproduce
+    id: health
     attributes:
-      label: Steps to reproduce
-      description: Steps to reproduce the reported behaviour.
+      label: Output of /usr/libexec/ap-health-check.sh (please redact any personal info)
+      render: shell
+    validations:
+      required: true
   - type: textarea
-    id: behaviour
+    id: dmesg
     attributes:
-      label: Actual behaviour
-      description: A clear and concise description of what actually happens.
-  - type: textarea
-    id: expected
-    attributes:
-      label: Expected behaviour
-      description: A clear and concise description of what you expected to happen.
-  - type: textarea
-    id: additional
-    attributes:
-      label: Additional info
-      description: Add any additional info you think might be helfpul.
-  - type: textarea
-    id: diffconfig
-    attributes:
-      label: Diffconfig
-      description: |
-        In case of a self-built image, please attach diffconfig.
-        ```./scripts/diffconfig.sh```
-      render: text
-  - type: checkboxes
-    id: terms
-    attributes:
-      label: Terms
-      description: By submitting this issue, you agree to the terms below.
-      options:
-        - label: I am reporting an issue for ImmortalWrt, not an unsupported fork.
-          required: true
+      label: Relevant dmesg / logread excerpts
+      render: shell
