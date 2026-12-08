@@ -1,0 +1,3 @@
+#!/bin/sh
+# Skip PPE firewall reload in Pure L2 Bridge AP mode when firewall4 is absent/disabled
+[ -x /etc/init.d/firewall ] && /etc/init.d/firewall enabled || exit 0

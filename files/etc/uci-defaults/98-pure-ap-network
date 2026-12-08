@@ -1,0 +1,59 @@
+#!/bin/sh
+# Configure Gemtek XR1710G as a pure 4-port L2 Bridge AP (DHCP management IP)
+# on fresh first boot only; never overwrite an already customized AP config.
+
+. /lib/functions.sh
+
+cur_ip="$(uci -q get network.lan.ipaddr || true)"
+has_wan="$(uci -q get network.wan || true)"
+
+# If WAN is already removed and LAN IP is customized (not default 192.168.1.1),
+# preserve the operator's existing management network configuration untouched.
+if [ -z "$has_wan" ] && [ "$cur_ip" != "192.168.1.1" ]; then
+	exit 0
+fi
+
+br_sec=""
+find_br_lan() {
+	local sec="$1"
+	local name
+	config_get name "$sec" name
+	[ "$name" = "br-lan" ] && br_sec="$sec"
+}
+config_load network
+config_foreach find_br_lan device
+
+if [ -n "$br_sec" ]; then
+	uci -q delete "network.${br_sec}.ports"
+	for p in wan lan2 lan3 lan4; do
+		uci add_list "network.${br_sec}.ports=$p"
+	done
+	uci set "network.${br_sec}.multicast_snooping=0"
+fi
+
+# Switch management interface 'lan' to DHCP client (zero DHCP conflict with upstream router)
+uci set network.lan.proto='dhcp'
+uci -q delete network.lan.ipaddr
+uci -q delete network.lan.netmask
+uci -q delete network.lan.ip6assign
+
+# Remove L3 WAN sections and enable SLAAC/DHCPv6 management on br-lan
+uci -q delete network.wan
+uci -q delete network.wan6
+uci set network.lan6='interface'
+uci set network.lan6.device='@lan'
+uci set network.lan6.proto='dhcpv6'
+uci set network.lan6.reqaddress='try'
+uci set network.lan6.reqprefix='no'
+
+uci commit network
+
+cur_host="$(uci -q get system.@system[0].hostname || true)"
+case "$cur_host" in
+	""|OpenWrt|ImmortalWrt|XR1710G)
+		uci set system.@system[0].hostname='XR1710G-AP'
+		uci commit system
+		;;
+esac
+
+exit 0

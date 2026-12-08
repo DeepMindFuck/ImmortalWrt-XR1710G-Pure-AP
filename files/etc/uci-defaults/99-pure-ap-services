@@ -1,0 +1,18 @@
+#!/bin/sh
+# Ensure pure L2 bridge AP service baseline on fresh boot / sysupgrade
+[ -x /etc/init.d/packet_steering ] && /etc/init.d/packet_steering disable 2>/dev/null || true
+[ -x /etc/init.d/airoha_fan ] && /etc/init.d/airoha_fan disable 2>/dev/null || true
+[ -x /etc/init.d/fan ] && /etc/init.d/fan enable 2>/dev/null || true
+[ -x /etc/init.d/wpad ] && /etc/init.d/wpad enable 2>/dev/null || true
+
+# Fallback stale LuCI theme (e.g. removed custom themes from an older backup) to bootstrap
+if command -v uci >/dev/null 2>&1; then
+	cur_media="$(uci -q get luci.main.mediaurlbase || true)"
+	if [ -n "$cur_media" ] && [ ! -d "/www${cur_media}" ] && [ -d /www/luci-static/bootstrap ]; then
+		uci set luci.main.mediaurlbase='/luci-static/bootstrap'
+		uci -q delete luci.themes.naoki66 || true
+		uci -q delete luci.themes.argon || true
+		uci commit luci
+	fi
+fi
+exit 0
