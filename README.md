@@ -1,245 +1,297 @@
-# ImmortalWrt for Gemtek XR1710G — Pure AP Edition（纯 AP 精简调优分支）
+<p align="center">
+  <img src="docs/assets/en/01-hero-banner.png" alt="Gemtek / Brightspeed XR1710G — ImmortalWrt Pure L2 Bridge AP Edition" width="100%" />
+</p>
 
-**简体中文** · [English →](README.en.md)
+<p align="center">
+  <strong>English</strong> · <a href="README.zh-CN.md">简体中文 →</a>
+</p>
 
-[![Build Pure AP](https://img.shields.io/github/actions/workflow/status/DeepMindFuck/ImmortalWrt-XR1710G-Pure-AP/build-pure-ap.yml?branch=pure-ap&label=Build%20Pure%20AP)](https://github.com/DeepMindFuck/ImmortalWrt-XR1710G-Pure-AP/actions/workflows/build-pure-ap.yml)
-[![Base Fork](https://img.shields.io/badge/base-naoki66%2FImmortalWrt--for--Gemtek--brightspeed-blue)](https://github.com/naoki66/ImmortalWrt-for-Gemtek-brightspeed)
-[![Kernel](https://img.shields.io/badge/Linux-6.18.66-red)](https://www.kernel.org/)
-[![Wi-Fi 7](https://img.shields.io/badge/MT7996-Wi--Fi%207%20%2B%2010G-orange)]()
-[![SoC](https://img.shields.io/badge/SoC-Airoha%20AN7581-informational)]()
-[![License](https://img.shields.io/badge/License-GPL--2.0--only-green)](https://spdx.org/licenses/GPL-2.0-only.html)
+<p align="center">
+  <a href="https://github.com/DeepMindFuck/ImmortalWrt-XR1710G-Pure-AP/actions/workflows/build-pure-ap.yml"><img src="https://img.shields.io/github/actions/workflow/status/DeepMindFuck/ImmortalWrt-XR1710G-Pure-AP/build-pure-ap.yml?branch=pure-ap&label=Build%20Pure%20AP" alt="Build Pure AP" /></a>
+  <a href="https://github.com/naoki66/ImmortalWrt-for-Gemtek-brightspeed"><img src="https://img.shields.io/badge/base-naoki66%2FImmortalWrt--for--Gemtek--brightspeed-blue" alt="Base Fork" /></a>
+  <a href="https://www.kernel.org/"><img src="https://img.shields.io/badge/Linux-6.18.66-red" alt="Linux 6.18.66" /></a>
+  <img src="https://img.shields.io/badge/MT7996-Wi--Fi%207%20%2B%20Dual%2010G-orange" alt="MT7996 Wi-Fi 7 + Dual 10G" />
+  <img src="https://img.shields.io/badge/SoC-Airoha%20AN7581-informational" alt="SoC Airoha AN7581" />
+  <a href="https://spdx.org/licenses/GPL-2.0-only.html"><img src="https://img.shields.io/badge/License-GPL--2.0--only-green" alt="GPL-2.0-only" /></a>
+</p>
 
-> 本项目是 [naoki66/ImmortalWrt-for-Gemtek-brightspeed](https://github.com/naoki66/ImmortalWrt-for-Gemtek-brightspeed) 的 **`pure-ap` 长期维护分支**，专攻 **Brightspeed / Gemtek XR1710G**（Airoha AN7581 + MT7996 BE19000 三频 Wi-Fi 7 + 双 10G 电口）。
+# ImmortalWrt for Gemtek / Brightspeed XR1710G — Pure AP Edition
+
+> **`pure-ap`** is a long-term maintained branch forked from [naoki66/ImmortalWrt-for-Gemtek-brightspeed](https://github.com/naoki66/ImmortalWrt-for-Gemtek-brightspeed), engineered specifically for the **Brightspeed / Gemtek XR1710G** (Airoha AN7581 quad-core ARM Cortex-A53 · 2 GiB RAM · MediaTek MT7996 BE19000 tri-band Wi-Fi 7 · Dual 10G USXGMII + Dual 1G RJ45).
 >
-> 在完整继承上游开源成果的基础上，我们把底层无线与内核栈升级至 **`Linux 6.18.66` + `mac80211 7.2-r20` + `mt76 2026-11-27` + `hostapd 2026-08-07`**，深度修复了多处长期困扰 XR1710G / MT7996 玩家的隐蔽缺陷（含上游 `hostapd` Wi-Fi 7 单 wiphy 5G `POLL_STA` 静默丢包、AN7581 双温区缺失、5G PA 饱和降速、高吞吐 `RT throttling`、增量编译 ABI 错位变砖等），并打磨出一套 **152 包、四口全桥接、零路由冗余、7×24 极致稳定的纯 L2 AP 固件**。
+> Building directly on upstream open-source work, this branch upgrades the kernel and wireless stack to **`Linux 6.18.66` + `mac80211 7.2-r20` + `mt76 2026-11-27` + `hostapd 2026-08-07`**, resolves 10 deep hardware/driver defects (including upstream `hostapd` single-wiphy 5 GHz `POLL_STA` silent drops, missing AN7581 `cpu-die-thermal` zone, 5 GHz PA saturation, high-throughput `RT throttling`, and incremental-build `net_device` ABI mismatches), and delivers a **152-package, 4-port all-bridged, zero-bloat Layer-2 Access Point firmware** hardened for 24×7 unattended operation.
 
 ---
 
-## 目录
+## Table of Contents
 
-- [一、为什么强烈推荐使用「纯 AP 版本」？](#一为什么强烈推荐使用纯-ap-版本)
-- [二、我们对上游进行了哪些深度修复？修复后效果实测](#二我们对上游进行了哪些深度修复修复后效果实测)
-- [三、硬件兼容性与刷机红线（必读）](#三硬件兼容性与刷机红线必读)
-- [四、3 分钟开箱上手与 5G 满血调优](#四3-分钟开箱上手与-5g-满血调优)
-- [五、想变成「完整路由版」或自定义功能？直接复制给 AI 的提示词](#五想变成完整路由版或自定义功能直接复制给-ai-的提示词)
-- [六、按部件手动编辑与编译指南（云编译 / 本地编译）](#六按部件手动编辑与编译指南云编译--本地编译)
-- [七、8 项离线防变砖门禁与刷后体检](#七8-项离线防变砖门禁与刷后体检)
-- [八、上游致谢与开源许可证](#八上游致谢与开源许可证)
+- [1. Why Pure L2 Bridge AP?](#1-why-pure-l2-bridge-ap)
+- [2. 10 Deep Upstream Fixes & Measured Results](#2-10-deep-upstream-fixes--measured-results)
+- [3. Hardware Topology, Port Map & Flashing Redlines](#3-hardware-topology-port-map--flashing-redlines)
+- [4. 3-Minute Quickstart & 5 GHz PA Sweet-Spot Tuning](#4-3-minute-quickstart--5-ghz-pa-sweet-spot-tuning)
+- [5. Want a Full Main Router or Custom Build? Ready-to-Paste AI Prompts](#5-want-a-full-main-router-or-custom-build-ready-to-paste-ai-prompts)
+- [6. Modular Component Map & Build Guide (Cloud / Local)](#6-modular-component-map--build-guide-cloud--local)
+- [7. 8-Gate Offline Anti-Brick & ARM64 ABI Verification](#7-8-gate-offline-anti-brick--arm64-abi-verification)
+- [8. Upstream Attribution & License](#8-upstream-attribution--license)
 
 ---
 
-## 一、为什么强烈推荐使用「纯 AP 版本」？
+## 1. Why Pure L2 Bridge AP?
 
-如果你家里已经有主路由、软路由（OpenWrt / iKuai / OPNsense / ROS / 爱快 / 旁路网关等），**把 XR1710G 彻底回归「纯 L2 桥接无线 AP」是发挥这台 10G + Wi-Fi 7 硬件潜力的最佳姿势**。相比把拨号、防火墙、代理、插件全塞进一台 ARM A53 路由器，纯 AP 架构有 6 个立竿见影的好处：
+If your network already has a primary router or x86/ARM soft-router (OpenWrt, OPNsense, iKuai, RouterOS, pfSense, etc.), dedicating the XR1710G purely as a **Layer-2 Bridge Wireless AP** is the cleanest way to unlock its full **Dual-10G + Tri-Band Wi-Fi 7** hardware potential.
 
-1. **故障彻底解耦，无线与主路由互不拖垮**：路由、DNS、透明代理、广告拦截与无线射频各司其职；升级或重启主路由不断内网二层，调整 AP 无线参数或刷机不拖垮有线主机与全屋国内直连。
-2. **零 DHCP / NAT / 防火墙冲突，四口盲插即用**：已彻底移除 `firewall4`、`dnsmasq-full`、`odhcpd`、`ppp/pppoe`、`sqm` 与无关 PON 守护进程，内置 `ip_forward=0`、`bridge-nf-call-*=0` 与 `multicast_snooping=0`——**绝不会与主路由抢 DHCP，也绝不干扰 AirPlay / HomeKit / mDNS / 局域网投屏**；背面 4 个网口（双 10G + 双 1G）全桥接进 `br-lan`，任意口接主路由/交换机即通，默认 DHCP 自动获取管理 IP。
-3. **152 包极简底包，1.68 GB 超大可用内存**：实机满载 16 台无线终端连续运行，可用内存长期稳定在 **~1.68 GB / 1.85 GB**（Slab 仅 ~45 MB），`/overlay` 仅占用 **64 KB**，从根源消灭内存泄漏与 OOM 死机。
-4. **CPU 与硬中断 100% 献给高速无线 + 有线转发**：通过专属 `ap-irq-rps.sh` 将 `mt7996e` 硬中断独享在 CPU0，以太网 QDMA 硬中断分流至 CPU2/CPU1，并开启四核 RPS，彻底消除多流高速转发时的 `sched: RT throttling activated`，2.5G/10G 上联跑满无线时整机 CPU 占用不到 20%。
-5. **更低功耗、更低温升、更静音**：去掉冗余后台进程和无关服务，待机及日常负载下 CPU 双温区稳定在 **51–54°C**，5G 射频 **~45°C**，配合 `quiet` 静音曲线风扇长期维持在 **~930–940 RPM**（几乎听不到声音）。
-6. **最小暴露面与 35 秒自愈兜底**：整机仅开放管理口 `:22`（SSH）与 `:80`（LuCI）；移除上游调试项 `99-kernel-oops-debug.conf`，强制开启 `kernel.panic=3`、`kernel.panic_on_oops=1` 配合 24s 硬件看门狗，即使极端异常也能自动拉起。
+<p align="center">
+  <img src="docs/assets/en/02-architecture-comparison.png" alt="Decoupled Pure L2 Bridge AP vs All-in-One Router Architecture" width="100%" />
+</p>
 
-| 对比维度 | 上游全功能路由版 (`1710.config`) | 本分支纯 AP 版 (`1710-pure-ap.config`) |
+Compared with cramming PPPoE dialing, NAT, firewalling, DNS/AdBlock, VPN/proxy stacks, and Wi-Fi 7 onto one ARM Cortex-A53 box, the Pure AP architecture delivers **6 immediate advantages**:
+
+1. **Complete Fault Decoupling**: Routing, DNS, transparent proxy, and wireless radio duties are strictly separated. Tuning or rebooting the AP never interrupts wired hosts or your main router; restarting the main router never tears down your local L2 switch fabric.
+2. **Zero DHCP / NAT / Multicast Conflicts**: `firewall4`, `dnsmasq-full`, `odhcpd`, `ppp/pppoe`, `sqm`, and PON daemons are completely removed. Built-in `ip_forward=0`, `bridge-nf-call-*=0`, and `multicast_snooping=0` guarantee zero rogue DHCP servers and flawless AirPlay / HomeKit / mDNS / Chromecast discovery across all 4 bridged ports.
+3. **152 Minimal Packages & ~1.68 GB Free RAM**: Under sustained load with 16+ active wireless clients, free RAM stays at **~1.68 GB / 1.85 GB** (Slab ~45 MB) with only **64 KB** used on `/overlay`, eliminating memory leaks and OOM hangs.
+4. **100% CPU & IRQ Headroom for High-Speed Wireless + 10G Switching**: Our dedicated `ap-irq-rps.sh` isolates `mt7996e` PCIe MSI exclusively on `CPU0`, offloads Ethernet QDMA hard-IRQs to `CPU2`/`CPU1`, and enables 4-core RPS — eliminating `sched: RT throttling activated` with **<20% total CPU load** at full Wi-Fi 7 throughput.
+5. **Cooler, Quieter Hardware**: Stripping background daemons keeps both AN7581 CPU thermal zones at **51–54 °C**, the 5 GHz radio at **~45 °C**, and the PWM fan whisper-quiet at **930–940 RPM**.
+6. **Minimal Attack Surface & 35-Second Auto-Recovery**: Only management SSH (`dropbear`) and LuCI (`uhttpd`) listen on `br-lan`; `99-kernel-oops-debug.conf` is removed and `kernel.panic=3` / `kernel.panic_on_oops=1` are enforced alongside MT7996 DMA quiesce for reliable 35-second self-healing reboots.
+
+### Full-Featured Router Build vs. Pure AP Edition
+
+| Dimension | Typical Full-Featured Router Build | **XR1710G Pure AP Edition (This Branch)** |
 | :--- | :--- | :--- |
-| **定位** | 单机全能路由（拨号/防火墙/插件/无线一体） | 专业级 10G/2.5G 纯二层 Wi-Fi 7 无线 AP |
-| **预装软件包数** | 290+ 包（含防火墙/DHCP/PPP/多种代理及扩展） | **~152 包**（零路由、零 PON、零冗余守护进程） |
-| **默认网口形态** | `wan` 与 `lan2–4` 分离，开 DHCP 易与主路由冲突 | **4 口全桥接 (`br-lan`) + 默认 DHCP 管理 IP**，盲插即用 |
-| **内核 / 无线栈** | Linux 6.18.60（上游基线 `475b6b67`） | **Linux 6.18.66 + mac80211 7.2 + mt76 2026-11-27 + hostapd 2026-08-07** |
-| **5G `POLL_STA` 探活** | 上游单 wiphy 多射频 `drv->ctx` 缺陷（5G 静默丢包 `0/5`） | **双频 `10/10` 亚毫秒命中 `AP-STA-POLL-OK`** |
-| **CPU 双温区监控** | 缺少 `cpu-die-thermal`（升级 6.18 thermal 驱动易 probe `-2`） | **`cpu-thermal` + `cpu-die-thermal` 双温区完整可读** |
-| **高吞吐中断调度** | `airoha_eth.0` 与 `mt7996e` 同落 CPU0，易触发 `RT throttling` | **CPU0/CPU1/CPU2 硬中断物理隔离 + 4 核 RPS，零限流** |
-| **刷机防变砖保护** | 无内置 OOT `.ko` ABI 校验 | **8 项离线防变砖门禁（含 ARM64 `objdump` `net_device` 偏移对齐检查）** |
+| **Installed Packages** | 290+ packages (firewall / DHCP / PPP / proxy / plugins) | **~152 packages** (zero L3 routing, zero PON, zero bloat) |
+| **Default Port Layout** | Split `wan` + `lan2–4`, DHCP server enabled (conflict risk) | **All 4 ports bridged into `br-lan`** + DHCP management client |
+| **Kernel & Wi-Fi Stack** | Linux 6.18.60 (upstream base `475b6b67`) | **Linux 6.18.66 + mac80211 7.2 + mt76 2026-11-27 + hostapd 2026-08-07** |
+| **5 GHz `POLL_STA` Probing** | Upstream single-wiphy `drv->ctx` bug (`0/5` silent drops) | **`10/10` sub-millisecond `AP-STA-POLL-OK` on 2.4G & 5G** |
+| **Dual CPU Thermal Zones** | Missing `cpu-die-thermal` (`airoha-thermal` probe `-2` on 6.18) | **Both `cpu-thermal` + `cpu-die-thermal` active & verified** |
+| **IRQ & RPS Scheduling** | `airoha_eth.0` & `mt7996e` collide on CPU0 (`RT throttling`) | **CPU0/CPU1/CPU2 hardware IRQ isolation + 4-core RPS (0 throttling)** |
+| **Anti-Brick Protection** | No built-in OOT `.ko` ABI verification | **8-gate offline CI including ARM64 `objdump` `net_device` ABI proof** |
 
-> 💡 **如果你确实需要全功能路由版，但又想要我们所有的底层稳定性和 Wi-Fi 7 修复**：无需放弃本仓库！直接翻到下方 **[第五节：AI 一键改造完整路由版提示词](#五想变成完整路由版或自定义功能直接复制给-ai-的提示词)**，把提示词复制给 AI，几分钟即可在保留全部底层修复的基础上切换回完整路由版。
+> **Need a full main router with all of these kernel, driver, and Wi-Fi 7 fixes?** You don't have to give up this branch — jump directly to [Section 5: Ready-to-Paste AI Prompts](#5-want-a-full-main-router-or-custom-build-ready-to-paste-ai-prompts) to convert this branch into a full main router in minutes while preserving every low-level fix.
 
 ---
 
-## 二、我们对上游进行了哪些深度修复？修复后效果实测
+## 2. 10 Deep Upstream Fixes & Measured Results
 
-在 [naoki66/ImmortalWrt-for-Gemtek-brightspeed](https://github.com/naoki66/ImmortalWrt-for-Gemtek-brightspeed)（commit `475b6b67`）之上，本分支整合了来自 `openwrt/openwrt`、`openwrt/mt76`、`iscle/openwrt` 与我们自研的深度修复，每一项均已在真实 XR1710G 硬件上验证闭环（详见 [docs/patches-explained.md](docs/patches-explained.md)）：
+Layered cleanly on top of [naoki66/ImmortalWrt-for-Gemtek-brightspeed](https://github.com/naoki66/ImmortalWrt-for-Gemtek-brightspeed) (`475b6b67`), this branch integrates verified upstream syncs from `openwrt/openwrt`, `openwrt/mt76`, `iscle/openwrt`, plus our own root-cause fixes — all closed-loop verified on physical XR1710G hardware (see [docs/patches-explained.md](docs/patches-explained.md) for patch-by-patch technical analysis).
 
-| # | 问题现象 / 历史痛点 | 根因与我们的修复方案 | 修复后实测效果 |
+<p align="center">
+  <img src="docs/assets/en/04-poll-sta-fix.png" alt="Wi-Fi 7 Single-Wiphy Multi-Radio POLL_STA Event Routing Fix" width="100%" />
+</p>
+
+<p align="center">
+  <img src="docs/assets/en/06-cpu-irq-affinity.png" alt="Airoha AN7581 Quad-Core ARM A53 IRQ Affinity and RPS Core Pinning" width="100%" />
+</p>
+
+<p align="center">
+  <img src="docs/assets/en/07-thermal-zones.png" alt="AN7581 Dual Thermal Zones, Quiet Fan Control, and 35s Warm Reboot" width="100%" />
+</p>
+
+| # | Symptom / Upstream Defect | Root Cause & Fix Implemented | Verified Hardware Result |
 | :-: | :--- | :--- | :--- |
-| **1** | **5G 端 `POLL_STA` 休眠探活静默丢包（`0/5`）** | 上游 `hostapd` 在 Wi-Fi 7 单 wiphy 多射频（`CONFIG_IEEE80211BE` + `can_share_drv()`）下，将 `NL80211_CMD_PROBE_CLIENT` / `STA_OPMODE_CHANGED` / `CONN_FAILED` 错误分发到恒指 2.4G 的 `drv->ctx`。新增补丁 `hostapd/patches/998` & `999`，精准按 `bss->ctx` 分发事件并约束 `wiphy_idx` 回退 | 5G 与 2.4G 双频 `POLL_STA` 实测 **`10/10` 亚毫秒返回 `AP-STA-POLL-OK`**，多终端长稳连接零异常断链 |
-| **2** | **升级 6.18 后 `airoha-thermal` probe 失败 `-2` / 缺芯片结温** | 同步上游 `6.18` regmap 多温区热驱动补丁（`260-*` / `262-*` / `402-09-*`），并修复 `target/linux/airoha/dts/an7581.dtsi` 补齐 `#thermal-sensor-cells = <1>` 与 `cpu_die_thermal` 节点 | 双温区 `cpu-thermal` 与 `cpu-die-thermal` 完整上线（日常 `51–54°C`），与风扇静音曲线无缝协同 |
-| **3** | **5G 高功率发射反而暴跌至 ~284 Mbps（EHT-MCS 1–2）** | 实机梯度扫描定位 XR1710G 5G 在 `auto (30 dBm)` / `23 dBm` 下进入 PA 非线性饱和区（TX PER 飙至 4.8%–28%）；形成实测调优基线并在文档固化甜点功率 **`19 dBm`** | 5G 下行速率提升 **+2.6×**，TX PER 降至 **~1–1.7%**，Wi-Fi 7 2×2 160MHz 终端稳定握手 **`2401.9 Mbps`（EHT-MCS 11）** 与 **`2882.3 Mbps`（EHT-MCS 13 / 4096-QAM）**，实网转发超 100 GB 零网卡丢包 |
-| **4** | **高吞吐压测触发 `sched: RT throttling activated`** | `airoha_eth.0`（QDMA0）与 `mt7996e` PCIe MSI 同抢 CPU0。新增 `ap-irq-rps.sh` + 热插拔/开机钩子，将 `airoha_eth.0 → CPU2`、`airoha_eth.4 → CPU1`，让 `mt7996e` 独享 CPU0 并开启 `wan/lan2/cpu` 四核 RPS | 高负载下行期间以太网中断 **100% 落入 CPU2**，CPU0 零争抢，连续运行零再现 `RT throttling` |
-| **5** | **读取 `twt_stats` / `rdd_monitor` 触发内核 Oops** | 新增 `mt76/patches/9996`，修正 `debugfs.c` 中错误使用 `dev_get_drvdata(s->private)` 导致的空指针/错误指针解引用 | 随时只读检查 `twt_stats`、`rdd_monitor`、`hw-queues` 零异常、零 Oops |
-| **6** | **无法不重编动态开关 Airoha NPU 无线卸载** | 新增 `mt76/patches/9997` 暴露内核模块参数 `mt76.npu_enable`（纯 AP 默认经 `/etc/modules.d/mt7996e` 设为 `0` 走直连 PCIe DMA，规避 NPU offload 边界抖动，也可 1 行配置切回 `1`） | 无需重编固件即可自由 A/B 切换 NPU 卸载；连续运行 `SER_STATUS = 0x0`、`SYS_RESET_COUNT: WM 0, WA 0` |
-| **7** | **PCIe 关停原子态睡眠 & `reg_lock` 竞态 Panic & 软重启残留 DMA** | 整合 `clk-en7523` 补丁 `915`（去原子上下文 `usleep_range`）、`mt76` 补丁 `126/127/128/133/134`（`reg_lock` irqsave、NPU SER 恢复、关机清 Bus Master）及 `mac80211` 补丁 `999`（拦截非法 EHT GI） | 标准 `reboot` 35 秒零报错拉起；7×24 运行 **0 Oops / 0 Panic / 0 sleeping function**，`/sys/fs/pstore` 为空 |
-| **8** | **PPE debugfs 统计假零误导排障** | 整合 `target/linux/airoha/patches-6.18/9999-15`，当 EN7581 MT7996 固件不支持 `PPE_FUNC_SET_WAIT_FLOW_STATS_SETUP` 时明确输出 `flow_stats: unsupported by firmware (n/a)` | 排障信息真实可信，不再把未实现计数器误判为“未加速的 0” |
-| **9** | **刷机覆盖无线配置 & 换主题后 LuCI 白屏** | 修复 `03_wireless` 在保留配置升级时误覆写 `radio0.channel` / `radio2.disabled`；新增 `99-pure-ap-services` 在缺失第三方主题时自动回退 `/luci-static/bootstrap` 并保活 `wpad` / `fan` | 跨版本保留配置升级零丢参数，LuCI 100% 正常打开 |
-| **10** | **增量编译导致 `vmlinux` 与 OOT `.ko` ABI 错位变砖** | 编写 `scripts/pure-ap/verify-gates.sh` 8 项离线防变砖门禁，内置 **ARM64 `objdump` 自动比对 `vmlinux` 与 `cfg80211.ko` 的 `struct net_device` 偏移（`0x558 + 88 == #1456`）** 并接入 GitHub Actions | 任何潜在内核/模块 ABI 错位在出包前即被 CI 自动拦截，彻底杜绝把坏包刷进硬件 |
+| **1** | **5 GHz `POLL_STA` silent drops (`0/5`)** | Under Wi-Fi 7 single-wiphy multi-radio (`CONFIG_IEEE80211BE` + `can_share_drv()`), upstream `hostapd` dispatched `NL80211_CMD_PROBE_CLIENT`, `STA_OPMODE_CHANGED`, and `CONN_FAILED` to `drv->ctx` (always bound to 2.4 GHz). Added `hostapd/patches/998` & `999` to dispatch via `bss->ctx` and prevent `wiphy_idx` fallback when `ifidx` is present | **`10/10` sub-millisecond `AP-STA-POLL-OK`** on both 5 GHz and 2.4 GHz; zero silent sleep-wakeup client stalls |
+| **2** | **`airoha-thermal` probe `-2` / missing die temperature** | Synced upstream 6.18 regmap multi-zone thermal patches (`260-*`, `262-*`, `402-09-*`) and fixed `target/linux/airoha/dts/an7581.dtsi` with `#thermal-sensor-cells = <1>` and `cpu_die_thermal` | Both `cpu-thermal` and `cpu-die-thermal` online (`51–54 °C` steady), working seamlessly with quiet PWM fan control |
+| **3** | **5 GHz high TX power collapses speed to ~284 Mbps** | Hardware sweep pinpointed 5 GHz PA nonlinear EVM compression at `auto (30 dBm)` / `23 dBm` (TX PER `4.8%–28%`, stuck at EHT-MCS 1–2); calibrated linear sweet spot at **`19 dBm`** | **+2.6× throughput jump**, TX PER drops to **`0.9%–1.7%`**, stable **`2401.9 Mbps` (EHT-MCS 11)** / **`2882.3 Mbps` (EHT-MCS 13 / 4096-QAM)**, >100 GB zero-drop forwarding |
+| **4** | **`sched: RT throttling activated` under load** | `airoha_eth.0` (QDMA0) collided with hardware-pinned `mt7996e` MSI on `CPU0`. Added `ap-irq-rps.sh` + hotplug/boot hooks pinning `airoha_eth.0 → CPU2`, `airoha_eth.4 → CPU1`, and 4-core RPS on `wan/lan2/cpu` | 100% Ethernet QDMA0 hard-IRQs routed to `CPU2`, zero `CPU0` collision, **0 `RT throttling` events** |
+| **5** | **Kernel Oops reading `twt_stats` / `rdd_monitor`** | Added `mt76/patches/9996` fixing wrong `dev_get_drvdata(s->private)` pointer dereference in `debugfs.c` | Safe anytime inspection of `twt_stats`, `rdd_monitor`, and `hw-queues` with zero Oops |
+| **6** | **No runtime toggle for Airoha NPU Wi-Fi offload** | Added `mt76/patches/9997` exposing module parameter `mt76.npu_enable` (defaults to `0` via `/etc/modules.d/mt7996e` for direct PCIe DMA stability; switch to `1` in one line without rebuilding) | Zero-rebuild A/B toggle; sustained `SER_STATUS = 0x0`, `SYS_RESET_COUNT: WM 0, WA 0` |
+| **7** | **PCIe atomic-context sleep, `reg_lock` panic, & warm-reboot hang** | Integrated `clk-en7523` patch `915` (drops atomic `usleep_range`), `mt76` patches `126/127/128/133/134` (`reg_lock` irqsave, NPU RX refill, SER recovery, DMA quiesce on reboot, 5s MIB deadline), and `mac80211` `999` (invalid EHT GI guard) | Clean, repeatable **~35-second warm reboots** with zero SError panics or DMA hangs |
+| **8** | **Misleading `0` PPE flow-stats counter** | Integrated `target/linux/airoha/patches-6.18/9999-15` reporting `flow_stats: unsupported by firmware (n/a)` when EN7581 MT7996 firmware lacks `PPE_FUNC_SET_WAIT_FLOW_STATS_SETUP` | Accurate diagnostics instead of false-zero counters |
+| **9** | **Sysupgrade overwriting Wi-Fi config & missing-theme LuCI crash** | Fixed `03_wireless` to skip overwriting existing `wireless.radio0` config across sysupgrade; added `99-pure-ap-services` to fall back cleanly to `/luci-static/bootstrap` and guard `wpad`/`fan` | Config-preserving upgrades retain every radio setting; LuCI never white-screens |
+| **10** | **Silent brick from incremental `vmlinux`/`.ko` ABI drift** | Built `scripts/pure-ap/verify-gates.sh` 8-gate offline suite with **ARM64 `objdump` disassembly asserting `offsetof(net_device, dev) + 88 == cfg80211.ko dev.parent`** in every CI and local build | Catches any struct-offset ABI mismatch before an `.itb` can ever leave the build machine |
 
 ---
 
-## 三、硬件兼容性与刷机红线（必读）
+## 3. Hardware Topology, Port Map & Flashing Redlines
+
+<p align="center">
+  <img src="docs/assets/en/03-port-map-bridge.png" alt="XR1710G Rear Port Map and 4-Port Unified L2 Bridge Topology" width="100%" />
+</p>
 
 > [!WARNING]
-> **仅适用于 Brightspeed / Gemtek XR1710G（原厂 U-Boot 分区 + [naoki66/Gemtek-brightspeed-chainloader](https://github.com/naoki66/Gemtek-brightspeed-chainloader) 引导方案）**。
+> **For Brightspeed / Gemtek XR1710G (Stock U-Boot + [naoki66/Gemtek-brightspeed-chainloader](https://github.com/naoki66/Gemtek-brightspeed-chainloader) layout) ONLY.**
 >
-> - **严禁**将本固件刷入 `XG2010G`、`Nokia XG-040G` 或其他 AN7581 设备；
-> - **严禁**刷写尚未完成的 `gemtek_xr1710g-ubi` 镜像（缺少 trueKey）；
-> - 跨版本从上游全功能固件切入纯 AP 版前，请先备份配置并记录自定义包列表，**切勿恢复旧内核的 `kmod-*` 模块**。
+> - **DO NOT** flash this firmware onto `XG2010G`, `Nokia XG-040G`, or any other AN7581 board.
+> - **DO NOT** flash the unfinished `gemtek_xr1710g-ubi` layout image (missing trueKey).
+> - When migrating from an older full-router build to Pure AP, back up your config first and **never restore old-kernel `kmod-*` packages**.
 
 ---
 
-## 四、3 分钟开箱上手与 5G 满血调优
+## 4. 3-Minute Quickstart & 5 GHz PA Sweet-Spot Tuning
 
-### 1. 刷入与首次连接
-- **已有 `naoki66` / ImmortalWrt 固件升级**：在 LuCI `系统 → 备份与升级` 上传 `*-gemtek_xr1710g-squashfs-sysupgrade.itb`：
-  - 若想从头体验干净纯 AP 配置：取消勾选「保留配置」，刷完重启约 35 秒；
-  - 背面 **`wan` / `lan2` / `lan3` / `lan4` 任意一口** 插上你的主路由或 2.5G/10G 交换机，AP 会通过 **DHCP 自动获取管理 IP**（主机名默认 `XR1710G-AP`），在主路由 DHCP 列表找到该 IP 即可浏览器打开 LuCI 或 SSH 登录。
-  - 若你原本已是自定义纯 AP 网络配置（已删 `wan` 且管理 IP 非 `192.168.1.1`），勾选「保留配置」升级时本固件**不会覆盖**你原有的管理 IP 与无线配置。
-- **首次从原厂系统刷入 / 救砖**：请先按 [naoki66/Gemtek-brightspeed-chainloader](https://github.com/naoki66/Gemtek-brightspeed-chainloader) 完成 chainloader 引导安装，详细备份与 `lan2` Failsafe 救砖流程见 [docs/flashing-and-failsafe.md](docs/flashing-and-failsafe.md)。
+### 1. Flashing & First Connection
+- **Upgrading from an existing `naoki66` / ImmortalWrt install**: Upload `*-gemtek_xr1710g-squashfs-sysupgrade.itb` in LuCI (`System → Backup / Flash Firmware`):
+  - For a clean Pure AP setup, **uncheck "Keep settings"** and wait ~35 seconds for reboot.
+  - Plug **ANY of the 4 rear ports (`wan`, `lan2`, `lan3`, or `lan4`)** into your upstream main router or 10G/2.5G switch. The AP automatically pulls a management IP via **DHCP** (default hostname `XR1710G-AP`) — check your main router's DHCP lease table and open LuCI or SSH.
+  - If you already run a customized Pure AP config (`wan` removed and custom non-`192.168.1.1` management IP), keeping settings during sysupgrade **will not overwrite** your IP or wireless configuration.
+- **First flash from stock firmware / Failsafe recovery**: Install the chainloader via [naoki66/Gemtek-brightspeed-chainloader](https://github.com/naoki66/Gemtek-brightspeed-chainloader) first. Full backup and `lan2` Failsafe recovery steps are documented in [docs/flashing-and-failsafe.md](docs/flashing-and-failsafe.md).
 
-### 2. 推荐无线甜点配置（避免踩 5G PA 饱和坑）
+### 2. Recommended 5 GHz PA Sweet Spot (Avoid Saturation!)
 
-刷机后在 LuCI 或 `/etc/config/wireless` 配置无线时，强烈建议按以下实测甜点参数起步（完整原理与梯度数据见 [docs/wifi7-tuning-guide.md](docs/wifi7-tuning-guide.md)）：
+<p align="center">
+  <img src="docs/assets/en/05-pa-sweep-benchmark.png" alt="5 GHz PA TX Power Sweep: Measured PHY Rate, Throughput, and TX PER" width="100%" />
+</p>
 
-| 射频 | 建议模式与信道 | 建议功率 | 关键参数与原因 |
+Driving the XR1710G 5 GHz radio at `auto (30 dBm)` or `23 dBm` pushes the power amplifier into nonlinear EVM compression, trapping Wi-Fi 7 clients at `EHT-MCS 1–2` (~200–285 Mbps). Lowering 5 GHz `txpower` to **`19 dBm`** unlocks clean 1024-QAM / 4096-QAM (`2401.9–2882.3 Mbps` PHY) and **+2.6× real-world throughput** (full sweep tables & UCI templates in [docs/wifi7-tuning-guide.md](docs/wifi7-tuning-guide.md)):
+
+| Radio | Recommended Mode & Channel | TX Power | Key Parameters & Rationale |
 | :--- | :--- | :--- | :--- |
-| **5G (`radio1`)** | `EHT160`、`ch 36`、`country='US'` + **`chanlist=36-64`** + **`background_radar='1'`** | **`19 dBm`**（可按户型在 `18–20 dBm` 微调） | ① `19 dBm` 避开 PA 过驱失真，实测速率比 `23/30 dBm` 高 2.6 倍；② `chanlist=36-64` 避免误触雷达跳入国行设备搜不到的 100–144 信道；③ 加密用 `sae-mixed` + `ieee80211w=1` + `sae_require_mfp=1` + `sae_pwe=2` + `disassoc_low_ack=0` |
-| **2.4G (`radio0`)** | `HE20`、按实扫避开拥挤信道（如 `ch 1 / 6 / 11`） | `20–24 dBm` | 纯 `psk2`（关 PMF）+ `disassoc_low_ack=0`，最大化老旧智能家居/IoT 兼容性 |
-| **6G (`radio2`)** | 按所在地区法规决定（国内终端普遍禁用 6GHz 时建议 `disabled='1'` 省电降温） | 默认 | 海外或支持 6GHz 的环境可按 [docs/wifi7-tuning-guide.md](docs/wifi7-tuning-guide.md) 启用 `6G` / `MLO` |
+| **5 GHz (`radio1`)** | `EHT160`, `ch 36`, `country='US'`, **`chanlist='36-64'`**, **`background_radar='1'`** | **`19 dBm`** (fine-tune `18–20` per room) | ① Avoids PA EVM distortion (+2.6× speed vs 23/30 dBm); ② `chanlist='36-64'` prevents DFS jumps to unsupported channels `100–144`; ③ `sae-mixed` + `ieee80211w=1` + `sae_require_mfp=1` + `sae_pwe=2` + `disassoc_low_ack=0` |
+| **2.4 GHz (`radio0`)** | `HE20`, least-congested channel (`1`, `6`, or `11`) | `20–24 dBm` | `psk2` (PMF off) + `disassoc_low_ack=0` for maximum legacy & IoT compatibility |
+| **6 GHz (`radio2`)** | Region-dependent (`disabled='1'` where 6 GHz clients are unavailable to save power/heat) | Default | For 6 GHz / Wi-Fi 7 MLO regions, follow [docs/wifi7-tuning-guide.md](docs/wifi7-tuning-guide.md) |
 
-### 3. 刷后 10 秒一键体检
-SSH 登录 AP 后直接执行内置只读巡检脚本：
+### 3. 10-Second Post-Flash Health Check
+SSH into the AP and run the bundled read-only diagnostic script:
 ```sh
 /usr/libexec/ap-health-check.sh
 ```
-即可一次性查看内核 Oops/SER 计数、双温区温度、风扇转速、看门狗状态、可用内存、网口协商速率、CPU 中断亲和性、`PLE` 队列与双频在线客户端状态。
+Inspects kernel Oops/SER counters, dual thermal zones, PWM fan RPM, hardware watchdog, free RAM, link speeds, CPU IRQ affinity, PLE queues, and connected clients in one view.
 
 ---
 
-## 五、想变成「完整路由版」或自定义功能？直接复制给 AI 的提示词
+## 5. Want a Full Main Router or Custom Build? Ready-to-Paste AI Prompts
 
-很多朋友既想要本仓库已经修复好的 **Linux 6.18.66 + `mt76` + `hostapd` Wi-Fi 7 `POLL_STA` + 双温区 DTS + 8 项防变砖门禁**，又希望按自己家里的实际需求把它变成**完整主路由版**，或者在纯 AP 基础上加装 Argon 主题 / 多 AP 漫游 / 特定插件。
+Want to keep all of our **Linux 6.18.66 + `mt76` + `hostapd` Wi-Fi 7 `POLL_STA` + Dual-Thermal DTS + 8-Gate ABI CI fixes**, while converting the firmware into a **Full Main Router** or adding custom packages (Argon theme, `dawn` 802.11k/v/r roaming, `iperf3`, etc.)?
 
-你可以直接 Fork 本仓库，把仓库交给 **Claude Code / Codex / Cursor / Antigravity** 等任意 AI 编程助手，**直接复制以下对应提示词即可让 AI 精准改造**（更多场景提示词见 [docs/ai-customization-prompts.md](docs/ai-customization-prompts.md)）：
+Fork this repository, open it in **Claude Code / Codex / Cursor / Antigravity**, and paste one of the prompts below (additional recipes in [docs/ai-customization-prompts.md](docs/ai-customization-prompts.md)):
 
-### 提示词 1：一键把本「纯 AP 分支」改造成「完整主路由版」（保留全部底层修复）
+### Prompt 1: Convert This Pure AP Branch Into a Full Main Router (Keeping All Low-Level Fixes)
 
 ```text
-请帮我将当前 ImmortalWrt XR1710G Pure AP 仓库（pure-ap 分支）改造成一个「完整主路由版」固件配置，
-核心原则是：**100% 保留本分支已经修复的全部内核、驱动、DTS 与 Wi-Fi 7 稳定性补丁**，只恢复路由层功能。
+Convert this ImmortalWrt XR1710G Pure AP repository (pure-ap branch) into a "Full Main Router"
+firmware build while strictly preserving 100% of this branch's kernel, driver, DTS, and Wi-Fi 7
+stability fixes.
 
-请严格按以下要求操作：
-1. 必须完整保留且不得破坏以下底层修复与补丁：
-   - Linux 6.18.66 内核及 target/linux/airoha/dts/an7581.dtsi 双温区修复
+Follow these requirements strictly:
+1. Preserve every low-level fix intact (do NOT revert or drop):
+   - Linux 6.18.66 kernel and target/linux/airoha/dts/an7581.dtsi dual thermal zones
    - target/linux/airoha/patches-6.18/915-clk-en7523-do-not-sleep-in-en7581-pcie-disable.patch
    - target/linux/airoha/patches-6.18/9999-15-net-airoha-report-unsupported-ppe-flow-stats.patch
-   - package/network/services/hostapd/patches/998-* 与 999-*（Wi-Fi 7 单 wiphy POLL_STA 修复）
-   - package/kernel/mt76/patches/126, 127, 128, 133, 134, 9995, 9996, 9997（含 mt76.npu_enable 参数）
+   - package/network/services/hostapd/patches/998-* and 999-* (Wi-Fi 7 single-wiphy POLL_STA fix)
+   - package/kernel/mt76/patches/126, 127, 128, 133, 134, 9995, 9996, 9997 (incl. mt76.npu_enable)
    - package/kernel/mac80211/patches/subsys/999-wifi-mac80211-reject-invalid-EHT-guard-intervals.patch
-   - package/network/config/airoha-an7581-mt7996-board/files/etc/uci-defaults/03_wireless（保留配置防覆写）
-   - kernel.panic=3 与 kernel.panic_on_oops=1（不恢复 99-kernel-oops-debug.conf）
+   - package/network/config/airoha-an7581-mt7996-board/files/etc/uci-defaults/03_wireless (config guard)
+   - kernel.panic=3 and kernel.panic_on_oops=1 (do NOT re-add 99-kernel-oops-debug.conf)
 
-2. 将网络与软件包从「纯 L2 桥接 AP」切换为「完整主路由」：
-   - 新增独立种子配置 `1710-full-router.config`（可参考仓库内的 `1710.config` 与 `1710-pure-ap.config`）：
-     * 恢复安装 `firewall4`、`dnsmasq-full`、`odhcpd-ipv6only`、`odhcp6c`、`ppp`、`ppp-mod-pppoe`、`luci-app-firewall`、IPv6 协议栈及硬件 NAT/Flow Offload 相关 kmod；
-     * 保留 `luci-app-airoha-fancontrol` 与中文语言包；按需可选加入 `luci-theme-argon` / `luci-app-upnp` / `luci-app-sqm`（列出清单让我确认）；
-     * 继续保持禁止任何 PON 专属驱动（符合 `scripts/check-gemtek-profile-isolation.sh`）。
-   - 调整 `files/` 覆盖层以适配路由模式：
-     * 移除或禁用仅适用于纯 AP 的 `files/etc/uci-defaults/98-pure-ap-network`（恢复默认 `wan` 口独立拨号/DHCP、`lan2/lan3/lan4` 桥接 `br-lan` 且静态 IP `192.168.1.1`）；
-     * 修改 `files/etc/sysctl.conf`，删除 `net.ipv4.ip_forward=0` 与 `net.ipv6.conf.*.forwarding=0`（保留 `kernel.panic=3` 与 `kernel.panic_on_oops=1`）；
-     * 检查 `files/etc/hotplug.d/net/99-ppe-reload`，确保在 `firewall4` 启用时恢复正常的 PPE 重载行为；
-     * 保留 `files/usr/libexec/ap-irq-rps.sh` 的 CPU2/CPU1 以太网硬中断分流（对主路由同样有性能收益），按需决定 `/etc/modules.d/mt7996e` 中 `mt76 npu_enable` 设为 `0`（稳态优先）还是 `1`（开启 NPU 卸载）。
+2. Switch networking and packages from Pure L2 Bridge AP to Full Main Router:
+   - Create a dedicated seed config `1710-full-router.config` (referencing `1710.config` and
+     `1710-pure-ap.config`):
+     * Re-enable `firewall4`, `dnsmasq-full`, `odhcpd-ipv6only`, `odhcp6c`, `ppp`, `ppp-mod-pppoe`,
+       `luci-app-firewall`, IPv6 stack, and hardware NAT/Flow Offload kmods.
+     * Keep `luci-app-airoha-fancontrol`; optionally propose `luci-theme-argon`, `luci-app-upnp`,
+       or `luci-app-sqm` for my confirmation.
+     * Keep all PON drivers excluded (must still pass `scripts/check-gemtek-profile-isolation.sh`).
+   - Adjust the `files/` overlay for routing mode:
+     * Disable or remove Pure-AP-only `files/etc/uci-defaults/98-pure-ap-network` so `wan` is
+       separate and `br-lan` (`lan2/lan3/lan4`) uses static `192.168.1.1`.
+     * Remove `net.ipv4.ip_forward=0` and `net.ipv6.conf.*.forwarding=0` from `files/etc/sysctl.conf`
+       (keep `kernel.panic=3` and `kernel.panic_on_oops=1`).
+     * Update `files/etc/hotplug.d/net/99-ppe-reload` to restore normal PPE reload with `firewall4`.
+     * Keep `files/usr/libexec/ap-irq-rps.sh` CPU2/CPU1 IRQ offloading (also improves router load).
 
-3. 同步更新验证门禁与 GitHub Actions：
-   - 复制或扩展 `scripts/pure-ap/verify-gates.sh`，放宽 Gate 2/3 中针对“禁止 firewall4/dnsmasq 及 ip_forward=0”的纯 AP 专属检查，但**严格保留 Gate 1、4、5、6、7（ARM64 objdump net_device ABI 校验）、8（vermagic 与 npu_enable 校验）**；
-   - 在 `.github/workflows/build-pure-ap.yml` 的 `config_seed` 选项中加入 `1710-full-router.config`，让我可以直接在 GitHub Actions 里一键云编译。
+3. Update verification gates and CI:
+   - Extend `scripts/pure-ap/verify-gates.sh` for the router seed (relax Pure-AP-only Gate 2/3 checks
+     while STRICTLY keeping Gates 1, 4, 5, 6, 7 [ARM64 objdump net_device ABI], and 8 [vermagic]).
+   - Add `1710-full-router.config` to `.github/workflows/build-pure-ap.yml` `config_seed` choices.
 
-4. 输出改动摘要、diff 核对结果，并先跑通 `make defconfig` 和脚本语法校验后再提示我触发编译。
+4. Verify `make defconfig` + script syntax + `bash scripts/pure-ap/privacy-audit.sh`, show a concise
+   diff summary, and wait for my confirmation before triggering a build.
 ```
 
-### 提示词 2：在「纯 AP 版」基础上按需加装/定制模块（给不想改架构的玩家）
+### Prompt 2: Modular Customization on Top of Pure AP (Keep L2 Bridge Architecture)
 
 ```text
-请基于当前 XR1710G Pure AP 仓库（pure-ap 分支）做定向定制，保持纯 L2 桥接 AP 架构与全部底层修复不变，
-帮我完成以下勾选的定制项（请先向我确认具体选项值再修改）：
-1. [可选] 将默认首次开机管理 IP 改为静态地址（如 192.168.1.2 / 网关 192.168.1.1），修改 `files/etc/uci-defaults/98-pure-ap-network`；
-2. [可选] 在 `1710-pure-ap.config` 中增加 `luci-theme-argon` / `dawn`（802.11k/v/r 多 AP 漫游）/ `iperf3`；
-3. [可选] 在 `files/etc/modules.d/mt7996e` 中将 `mt76 npu_enable=0` 改为 `1` 以测试 Airoha NPU 无线卸载；
-4. [可选] 给出 6GHz 与 Wi-Fi 7 MLO 的 UCI 启用命令（并提醒避免直接对运行中的 MLO 执行 `wifi reload`）。
+Customize this XR1710G Pure AP repository (pure-ap branch) while keeping the Pure L2 Bridge AP
+architecture and all kernel/driver/ABI fixes intact. Ask me to confirm exact values before editing:
+1. [Optional] Change first-boot management IP in `files/etc/uci-defaults/98-pure-ap-network` to a
+   static IP (e.g. 192.168.1.2/24, gateway 192.168.1.1).
+2. [Optional] Add `luci-theme-argon`, `dawn` (802.11k/v/r multi-AP roaming), or `iperf3` to
+   `1710-pure-ap.config`.
+3. [Optional] Switch `mt76 npu_enable=0` to `1` in `files/etc/modules.d/mt7996e` to test Airoha NPU
+   wireless offload.
+4. [Optional] Generate UCI commands for 6 GHz and Wi-Fi 7 MLO (reminding not to run `wifi reload`
+   directly on a live MLO link).
 
-修改完成后，请运行 `bash scripts/pure-ap/privacy-audit.sh` 确认零隐私信息泄露，
-并确保 `.github/workflows/build-pure-ap.yml` 和 `scripts/pure-ap/verify-gates.sh` 仍可全部通过。
+After editing, run `bash scripts/pure-ap/privacy-audit.sh` and confirm
+`.github/workflows/build-pure-ap.yml` and `scripts/pure-ap/verify-gates.sh` remain green.
 ```
 
 ---
 
-## 六、按部件手动编辑与编译指南（云编译 / 本地编译）
+## 6. Modular Component Map & Build Guide (Cloud / Local)
 
-### 1. 模块化“部件清单”速查表
+### 1. Component Cheat Sheet
 
-想改哪里，直接编辑对应文件即可，无需翻遍整个 OpenWrt 源码树：
+Edit the exact component you want without digging through the entire OpenWrt tree:
 
-| 想修改的能力 | 对应仓库部件 | 说明 |
+| Capability | Repository File | Notes |
 | :--- | :--- | :--- |
-| **增删内置软件包 / 主题** | `1710-pure-ap.config` | 75 行精简种子配置，增删 `CONFIG_PACKAGE_*` 即可 |
-| **首次开机四口桥接 / 管理 IP** | `files/etc/uci-defaults/98-pure-ap-network` | 默认 4 口桥接 `br-lan` + DHCP 客户端；已有自定义配置升级时自动跳过 |
-| **开机服务守护与主题兜底** | `files/etc/uci-defaults/99-pure-ap-services` | 禁 `packet_steering`/`airoha_fan`，保活 `wpad`/`fan`，缺主题自动回退 `bootstrap` |
-| **CPU 硬中断分流与 RPS** | `files/usr/libexec/ap-irq-rps.sh` | CPU0 专供 `mt7996e`，CPU2/CPU1 分担以太网 QDMA，全核 RPS |
-| **NPU 卸载与空间复用开关** | `files/etc/modules.d/mt7996e` | `mt76 npu_enable=0` 与 `mt7996e sr_scene_detect=0`（支持刷后机内直接改） |
-| **内核自愈与纯桥接参数** | `files/etc/sysctl.conf` & `files/etc/sysctl.d/99-ap-bridge.conf` | `kernel.panic=3`、`panic_on_oops=1`、`ip_forward=0`、`bridge-nf-call-*=0` |
-| **升级保留文件白名单** | `files/etc/sysupgrade.conf` | 确保重刷时自动保留 `wireless`、`ap-irq-rps.sh` 等关键配置 |
-| **Wi-Fi 7 `POLL_STA` 核心补丁** | `package/network/services/hostapd/patches/998-*` & `999-*` | 可直接 `cherry-pick` 到任何 MT7996 / OpenWrt Wi-Fi 7 固件树 |
-| **AN7581 双温区设备树** | `target/linux/airoha/dts/an7581.dtsi` | `#thermal-sensor-cells = <1>` + `cpu_die_thermal` |
+| **Add / remove packages or themes** | `1710-pure-ap.config` | 75-line minimal seed config (`CONFIG_PACKAGE_*`) |
+| **First-boot 4-port bridge & mgmt IP** | `files/etc/uci-defaults/98-pure-ap-network` | Bridges `wan+lan2+lan3+lan4` + DHCP client; skips customized APs |
+| **Service guard & LuCI theme fallback** | `files/etc/uci-defaults/99-pure-ap-services` | Disables `packet_steering`/`airoha_fan`, guards `wpad`/`fan` & theme |
+| **CPU IRQ affinity & 4-core RPS** | `files/usr/libexec/ap-irq-rps.sh` | CPU0 `mt7996e`, CPU2/CPU1 Ethernet QDMA, 4-core RPS |
+| **NPU offload & SR scene switches** | `files/etc/modules.d/mt7996e` | `mt76 npu_enable=0`, `mt7996e sr_scene_detect=0` (editable live) |
+| **Crash self-heal & L2 bridge sysctl** | `files/etc/sysctl.conf` & `files/etc/sysctl.d/99-ap-bridge.conf` | `kernel.panic=3`, `panic_on_oops=1`, `ip_forward=0`, `bridge-nf=0` |
+| **Sysupgrade preservation whitelist** | `files/etc/sysupgrade.conf` | Preserves `wireless`, `ap-irq-rps.sh`, and custom AP scripts |
+| **Wi-Fi 7 `POLL_STA` patches** | `package/network/services/hostapd/patches/998-*` & `999-*` | Cleanly cherry-pickable onto any MT7996 / OpenWrt Wi-Fi 7 tree |
+| **AN7581 dual thermal zones DTS** | `target/linux/airoha/dts/an7581.dtsi` | `#thermal-sensor-cells = <1>` + `cpu_die_thermal` |
 
-### 2. 方式一：GitHub Actions 一键云编译（零本地环境要求，推荐）
-1. 点击本仓库右上角 **Fork** 到你自己的 GitHub 账号；
-2. 若需定制，直接在网页上编辑 `1710-pure-ap.config` 或 `files/` 下的对应部件；
-3. 打开你 Fork 仓库的 **Actions** 页签（首次需点击启用 Workflows）→ 选择 **`Build XR1710G Pure AP Firmware`** → 点击 **`Run workflow`**（选择 `pure-ap` 分支和 `1710-pure-ap.config`）；
-4. 工作流会自动完成依赖安装、编译、**8 项离线防变砖门禁检查** 与 SHA-256 计算；跑绿后在产物（Artifacts）或 Releases 直接下载 `*-gemtek_xr1710g-squashfs-sysupgrade.itb`。
+### 2. Option A: GitHub Actions Cloud Build (Recommended, Zero Local Setup)
+1. Click **Fork** in the top-right corner of this repository.
+2. Optionally edit `1710-pure-ap.config` or files under `files/` directly in the GitHub UI.
+3. Open **Actions** → **`Build XR1710G Pure AP Firmware`** → **`Run workflow`** (`branch: pure-ap`, `config_seed: 1710-pure-ap.config`).
+4. The workflow runs `privacy-audit.sh`, performs a clean build, executes **all 8 offline anti-brick gates**, generates SHA-256 checksums, and uploads `*-gemtek_xr1710g-squashfs-sysupgrade.itb` to Artifacts (or publishes a Release).
 
-### 3. 方式二：本地 Linux 一键清编（Ubuntu 22.04 / 24.04）
+### 3. Option B: Local Linux Clean Build (Ubuntu 22.04 / 24.04)
 ```bash
 git clone -b pure-ap https://github.com/DeepMindFuck/ImmortalWrt-XR1710G-Pure-AP.git
 cd ImmortalWrt-XR1710G-Pure-AP
 bash scripts/pure-ap/build-local.sh
 ```
 > [!IMPORTANT]
-> **切勿在改动内核配置或内核补丁后做无清理增量编译！** OpenWrt 的 OOT 无线模块（`mac80211`/`mt76`）若未与 `vmlinux` 同批次重建，极易出现 `struct net_device` 偏移错位导致开机即 Oops。`build-local.sh` 默认自动清理内核与全部 OOT kmod 并在出包后运行 8 项 ABI 门禁。
+> **Never run an uncleaned incremental build after changing kernel configs or kernel patches!** Out-of-tree wireless modules (`mac80211`/`mt76`) compiled against a stale `vmlinux` can suffer `struct net_device` offset drift and Oops on boot. `build-local.sh` automatically cleans the kernel and all OOT kmods and enforces all 8 ABI gates before exiting.
 
 ---
 
-## 七、8 项离线防变砖门禁与刷后体检
+## 7. 8-Gate Offline Anti-Brick & ARM64 ABI Verification
 
-每次本地编译（`build-local.sh`）与 GitHub Actions 云编译都会自动执行 [scripts/pure-ap/verify-gates.sh](scripts/pure-ap/verify-gates.sh)：
-1. **Gate 1**：校验 `sysupgrade.itb` 存在且体积处于安全区间；
-2. **Gate 2**：校验 `.manifest` 包清单无 `firewall4`/`dnsmasq`/`odhcpd`/`ppp`/PON 冗余包，核心 Wi-Fi 7 与 LuCI 齐全；
-3. **Gate 3**：校验 rootfs 已写入 `kernel.panic=3`、`ip_forward=0`、CPU2 `ap-irq-rps.sh`、`98-pure-ap-network`、`99-pure-ap-services`，且彻底清除 `99-kernel-oops-debug.conf` 与 `pon-link-watchdog`；
-4. **Gate 4**：校验 `03_wireless` 包含防覆写保护逻辑；
-5. **Gate 5**：校验编译产出的 `an7581-xr1710g.dtb` 已包含 `cpu-die-thermal` 双温区；
-6. **Gate 6**：校验 `hostapd` `998`/`999` 补丁已实际编入活跃 `wpad` 源码；
-7. **Gate 7（核心）**：调用 ARM64 交叉工具链 `objdump` 自动反汇编 `vmlinux` 与 `cfg80211.ko`，精确断言 `offsetof(net_device, dev) + 88 == cfg80211 dev.parent`；
-8. **Gate 8**：校验 `cfg80211.ko` / `mt76.ko` / `mt7996e.ko` 三者 `vermagic` 100% 一致，且 `mt76.ko` 已编译进 `npu_enable` 模块参数。
+<p align="center">
+  <img src="docs/assets/en/08-ci-8-gates-pipeline.png" alt="8-Gate Offline Anti-Brick and ARM64 net_device ABI Verification Pipeline" width="100%" />
+</p>
+
+Both `scripts/pure-ap/build-local.sh` and GitHub Actions automatically run [scripts/pure-ap/verify-gates.sh](scripts/pure-ap/verify-gates.sh):
+
+1. **Gate 1 (ITB Artifact Sanity)**: Confirms `*-gemtek_xr1710g-squashfs-sysupgrade.itb` exists and falls within 10–64 MiB.
+2. **Gate 2 (Pure AP Manifest Hygiene)**: Confirms zero `firewall4`/`dnsmasq`/`odhcpd`/`ppp`/PON bloat while required Wi-Fi 7 & LuCI packages are present.
+3. **Gate 3 (Rootfs Hardening)**: Verifies `kernel.panic=3`, `ip_forward=0`, CPU2 `ap-irq-rps.sh`, `98-pure-ap-network`, and `99-pure-ap-services`, and confirms `99-kernel-oops-debug.conf` and `pon-link-watchdog` are absent.
+4. **Gate 4 (`03_wireless` Guard)**: Confirms `03_wireless` skips overwriting existing `wireless.radio0` settings.
+5. **Gate 5 (Dual Thermal DTB)**: Confirms `cpu-die-thermal` is compiled into `an7581-xr1710g.dtb` and `#thermal-sensor-cells = <1>` is present.
+6. **Gate 6 (`hostapd` 998/999)**: Verifies patches `998`/`999` are applied in the active compiled `wpad` source tree.
+7. **Gate 7 (ARM64 `objdump` ABI Proof — Critical)**: Disassembles `vmlinux` and `cfg80211.ko` with the ARM64 cross-toolchain and asserts `offsetof(net_device, dev) + 88 == cfg80211 dev.parent`.
+8. **Gate 8 (OOT `vermagic` & `mt76.npu_enable`)**: Confirms identical `vermagic` across `cfg80211.ko`, `mt76.ko`, and `mt7996e.ko`, and verifies `mt76.npu_enable` is compiled into `mt76.ko`.
 
 ---
 
-## 八、上游致谢与开源许可证
+## 8. Upstream Attribution & License
 
-本项目之所以能顺利完成并开源分享，完全离不开 GitHub 上众多开源贡献者的无私工作，特此郑重致谢：
+This project stands on the shoulders of the open-source networking and kernel community. Sincere thanks to every upstream maintainer and patch author:
 
-### 核心基础与引导
-- **[naoki66/ImmortalWrt-for-Gemtek-brightspeed](https://github.com/naoki66/ImmortalWrt-for-Gemtek-brightspeed)** — 本分支的直接 Fork 上游与 AN7581 / XR1710G 固件基础
-- **[naoki66/Gemtek-brightspeed-chainloader](https://github.com/naoki66/Gemtek-brightspeed-chainloader)** — XR1710G 原厂分区安全引导链
-- **[naoki66/luci-app-airoha](https://github.com/naoki66/luci-app-airoha)** — Airoha 专属风扇控制与平台 LuCI 应用
+### Direct Base & Boot Chain
+- **[naoki66/ImmortalWrt-for-Gemtek-brightspeed](https://github.com/naoki66/ImmortalWrt-for-Gemtek-brightspeed)** — Direct fork base and AN7581 / XR1710G platform enablement
+- **[naoki66/Gemtek-brightspeed-chainloader](https://github.com/naoki66/Gemtek-brightspeed-chainloader)** — Safe stock-partition U-Boot chainloader for XR1710G
+- **[naoki66/luci-app-airoha](https://github.com/naoki66/luci-app-airoha)** — Airoha fan control and platform LuCI apps
 
-### 上游固件与驱动主线
+### Core Firmware & Driver Upstreams
 - **[immortalwrt/immortalwrt](https://github.com/immortalwrt/immortalwrt)** / **[immortalwrt/luci](https://github.com/immortalwrt/luci)** / **[immortalwrt/packages](https://github.com/immortalwrt/packages)**
-- **[openwrt/openwrt](https://github.com/openwrt/openwrt)** — Linux 6.18.66 内核、`mac80211 7.2`、`hostapd 2026-08-07` 与上游 Airoha thermal 补丁来源
-- **[openwrt/mt76](https://github.com/openwrt/mt76)** — MediaTek MT7996 Wi-Fi 7 开源驱动
+- **[openwrt/openwrt](https://github.com/openwrt/openwrt)** — Linux 6.18.66 kernel, `mac80211 7.2`, `hostapd 2026-08-07`, and Airoha thermal regmap driver patches
+- **[openwrt/mt76](https://github.com/openwrt/mt76)** — MediaTek MT7996 Wi-Fi 7 open-source driver
 
-### 关键硬件移植与补丁贡献者
-- **[iscle/openwrt](https://github.com/iscle/openwrt)**（PR #2）— `mt7996` 软重启前复位与关机静默 DMA 补丁来源
-- **[YYH2913/openwrt](https://github.com/YYH2913/openwrt)** — XR1710G Linux 6.18 内核集成参考
-- **[hurrian/openwrt-w1700k](https://github.com/hurrian/openwrt-w1700k)** — PCIe 3.0 x2 速度协商参考
-- **[lvcdy/openwrt_xr1710g](https://github.com/lvcdy/openwrt_xr1710g)** — XR1710G 早期分区与 PHY 移植参考
-- **[Gilly1970/Gemtek-W1700K](https://github.com/Gilly1970/Gemtek-W1700K)** — Airoha 风扇控制参考
-- 以及各项内核/驱动补丁的原作者：**John Crispin**（`clk-en7523` 原子态睡眠修复）、**Shayne Chen**（`mt7996` `reg_lock` irqsave 防 Panic）、**liujixings**（PPE `flow_stats` 报告修复）、**Lorenzo Bianconi**（Airoha NPU 驱动框架）、**Zhao Li**（`mac80211` EHT GI 边界检查）。
+### Hardware Porting & Patch Contributors
+- **[iscle/openwrt](https://github.com/iscle/openwrt)** (PR #2) — `mt7996` warm-reboot reset & shutdown DMA quiesce patches
+- **[YYH2913/openwrt](https://github.com/YYH2913/openwrt)** — XR1710G Linux 6.18 kernel integration reference
+- **[hurrian/openwrt-w1700k](https://github.com/hurrian/openwrt-w1700k)** — PCIe 3.0 x2 link negotiation reference
+- **[lvcdy/openwrt_xr1710g](https://github.com/lvcdy/openwrt_xr1710g)** — Early XR1710G partition & PHY bring-up reference
+- **[Gilly1970/Gemtek-W1700K](https://github.com/Gilly1970/Gemtek-W1700K)** — Airoha fan control reference
+- Original kernel/driver patch authors: **John Crispin** (`clk-en7523` atomic sleep fix), **Shayne Chen** (`mt7996` `reg_lock` irqsave panic fix), **liujixings** (PPE `flow_stats` reporting fix), **Lorenzo Bianconi** (Airoha NPU framework), and **Zhao Li** (`mac80211` EHT GI guard).
 
-### 许可证
+### License
 
-本项目严格继承 ImmortalWrt / OpenWrt / Linux 内核的 **[GPL-2.0-only](https://spdx.org/licenses/GPL-2.0-only.html)** 开源许可证，完全免费开源，欢迎 Star、Fork、二开与提交 PR 反哺社区。
+Licensed strictly under **[GPL-2.0-only](https://spdx.org/licenses/GPL-2.0-only.html)**, inheriting from ImmortalWrt, OpenWrt, and the Linux kernel. Free and open-source — Stars, Forks, custom builds, and PRs are always welcome.

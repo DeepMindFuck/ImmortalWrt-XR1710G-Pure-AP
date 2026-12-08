@@ -18,6 +18,7 @@ on:
         type: choice
         options:
           - none
+          - draft
           - prerelease
           - release
       release_tag:
@@ -163,18 +164,18 @@ jobs:
         run: |
           NOTES_FILE=/tmp/release-notes.md
           {
-            echo "## Gemtek XR1710G Pure L2 Bridge AP (${{ steps.meta.outputs.release_tag }})"
+            echo "## Gemtek / Brightspeed XR1710G — Pure L2 Bridge AP Edition (${{ steps.meta.outputs.release_tag }})"
             echo ""
-            echo "- **Kernel / Wi-Fi Stack**: Linux 6.18.66 + mac80211 7.2-r20 + mt76 2026-11-27 + hostapd 2026-08-07 (with Wi-Fi 7 POLL_STA bss->ctx fix)"
-            echo "- **Config Seed**: \`${{ steps.meta.outputs.config_seed }}\` (4-port bridge \`wan+lan2+lan3+lan4\`, default DHCP management IP)"
-            echo "- **Warning**: For **XR1710G stock U-Boot + chainloader** layout ONLY. Do NOT flash onto XG2010G or unfinished UBI layouts."
+            echo "- **Kernel & Wi-Fi 7 Stack**: Linux 6.18.66 + mac80211 7.2-r20 + mt76 2026-11-27 + hostapd 2026-08-07 (with Wi-Fi 7 single-wiphy \`POLL_STA\` \`bss->ctx\` fix)"
+            echo "- **Config Seed**: \`${{ steps.meta.outputs.config_seed }}\` (4-port all-bridged \`wan+lan2+lan3+lan4\`, default DHCPv4/v6 management IP, zero routing/PON bloat)"
+            echo "- **Hardware Warning**: For **XR1710G stock U-Boot + chainloader** layout ONLY. Do NOT flash onto XG2010G, Nokia XG-040G, or unfinished UBI layouts."
             if [[ -n "$EXTRA_NOTES" ]]; then
               echo ""
-              echo "### Notes"
+              echo "### Release Highlights"
               echo "$EXTRA_NOTES"
             fi
             echo ""
-            echo "### 8-Gate Offline Verification"
+            echo "### 8-Gate Offline Anti-Brick & ARM64 ABI Verification"
             echo '```text'
             cat verify-gates.log 2>/dev/null || echo "N/A"
             echo '```'
@@ -185,8 +186,9 @@ jobs:
             echo '```'
           } > "$NOTES_FILE"
 
-          PRE_FLAG=""
-          [[ "${{ steps.meta.outputs.release_type }}" == "prerelease" ]] && PRE_FLAG="--prerelease"
+          REL_FLAGS=()
+          [[ "${{ steps.meta.outputs.release_type }}" == "draft" ]] && REL_FLAGS+=(--draft)
+          [[ "${{ steps.meta.outputs.release_type }}" == "prerelease" ]] && REL_FLAGS+=(--prerelease)
 
           gh release create "${{ steps.meta.outputs.release_tag }}" \
             bin/targets/airoha/an7581/*.itb \
@@ -195,4 +197,4 @@ jobs:
             verify-gates.log \
             --title "XR1710G Pure AP ${{ steps.meta.outputs.release_tag }}" \
             --notes-file "$NOTES_FILE" \
-            $PRE_FLAG
+            "${REL_FLAGS[@]}"
