@@ -111,30 +111,39 @@ jobs:
           [[ -f scripts/check-gemtek-profile-isolation.sh ]] && bash scripts/check-gemtek-profile-isolation.sh --config .config
 
       - name: Download sources
-        run: make download -j"$(nproc)" BUILD_LOG=1 2>&1 | tee download.log
+        run: |
+          set -o pipefail
+          make download -j"$(nproc)" BUILD_LOG=1 2>&1 | tee download.log
 
       - name: Build firmware
-        run: make -j"$(nproc)" world BUILD_LOG=1 2>&1 | tee build.log
+        run: |
+          set -o pipefail
+          make -j"$(nproc)" world BUILD_LOG=1 2>&1 | tee build.log
 
       - name: Diagnostics on failure
         if: failure()
         run: |
-          if [[ ! -f build.log ]]; then
-            echo "Failure occurred before build.log was created; see earlier step logs above."
-            exit 0
-          fi
-          [[ -f scripts/summarize-build-errors.sh ]] && bash scripts/summarize-build-errors.sh build.log || true
-          failed_pkg=$(grep 'ERROR:.*failed to build' build.log | head -1 | sed 's/.*ERROR: \(.*\) failed to build.*/\1/' || true)
-          if [[ -n "$failed_pkg" ]]; then
-            echo "=== Retrying $failed_pkg with V=s ==="
-            make "${failed_pkg}/compile" V=s -j1 2>&1 | tail -n 120
+          if [[ -f build.log ]]; then
+            [[ -f scripts/summarize-build-errors.sh ]] && bash scripts/summarize-build-errors.sh build.log || true
+            failed_pkg=$(grep 'ERROR:.*failed to build' build.log | head -1 | sed 's/.*ERROR: \(.*\) failed to build.*/\1/' || true)
+            if [[ -n "$failed_pkg" ]]; then
+              echo "=== Retrying $failed_pkg with V=s ==="
+              make "${failed_pkg}/compile" V=s -j1 2>&1 | tail -n 120
+            else
+              tail -n 120 build.log
+            fi
+          elif [[ -f download.log ]]; then
+            echo "=== Failure occurred during Download sources ==="
+            grep -E 'ERROR:|Hash mismatch|Download failed|failed to build' download.log | tail -n 80 || true
+            tail -n 120 download.log
           else
-            tail -n 120 build.log
+            echo "Failure occurred before download.log/build.log was created; see earlier step logs above."
           fi
 
       - name: Run 8-Gate Offline Anti-Brick Verification
         if: steps.meta.outputs.config_seed == '1710-pure-ap.config'
         run: |
+          set -o pipefail
           bash scripts/pure-ap/verify-gates.sh "$(pwd)" | tee verify-gates.log
           [[ -f scripts/check-firmware-artifacts.sh ]] && bash scripts/check-firmware-artifacts.sh --config .config --directory bin/targets/airoha/an7581
           kernel_config=$(find build_dir/target-aarch64_cortex-a53_musl/linux-airoha_an7581 -path '*/linux-*/.config' -print -quit)
@@ -200,6 +209,7 @@ jobs:
             bin/targets/airoha/an7581/*manifest \
             bin/targets/airoha/an7581/sha256sums-pure-ap.txt \
             verify-gates.log \
+            --target "${GITHUB_SHA}" \
             --title "XR1710G Pure AP ${{ steps.meta.outputs.release_tag }}" \
             --notes-file "$NOTES_FILE" \
-            "${REL_FLAGS[@]}"
+            ${REL_FLAGS[@]+"${REL_FLAGS[@]}"}
