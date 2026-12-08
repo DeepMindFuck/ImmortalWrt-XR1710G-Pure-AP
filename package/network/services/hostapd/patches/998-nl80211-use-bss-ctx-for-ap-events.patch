@@ -1,0 +1,104 @@
+From: DeepMindFuck <87690184+DeepMindFuck@users.noreply.github.com>
+Subject: [PATCH] nl80211: use bss->ctx for AP client probe, opmode, and conn failed events
+
+On Wi-Fi 7 single-wiphy multi-radio drivers (such as MT7996 with
+CONFIG_IEEE80211BE), hostapd shares one wpa_driver_nl80211_data (drv)
+across radios via can_share_drv() + hostapd_if_add(). In that setup,
+drv->ctx always points to the first radio's primary BSS (e.g. 2.4GHz
+phy0.0-ap0), whereas each additional radio's BSS (e.g. 5GHz phy0.1-ap0)
+has its own struct i802_bss with bss->ctx pointing to its hostapd_data.
+
+In do_process_drv_event(), nl80211_get_event_bss() already resolves the
+exact target struct i802_bss from NL80211_ATTR_IFINDEX, yet three AP
+event handlers dropped bss and called wpa_supplicant_event(drv->ctx):
+  - nl80211_client_probe_event (NL80211_CMD_PROBE_CLIENT -> POLL_STA)
+  - nl80211_connect_failed_event (NL80211_CMD_CONN_FAILED)
+  - nl80211_sta_opmode_change_event (NL80211_CMD_STA_OPMODE_CHANGED)
+
+As a result, 5GHz POLL_STA ACK events were delivered to the 2.4GHz
+hostapd_iface, where ap_get_sta() returned NULL and silently dropped
+AP-STA-POLL-OK.
+
+Pass bss and dispatch through bss->ctx for all three handlers.
+
+--- a/src/drivers/driver_nl80211_event.c
++++ b/src/drivers/driver_nl80211_event.c
+@@ -2634,7 +2634,7 @@ static void nl80211_pmksa_candidate_even
+ }
+ 
+ 
+-static void nl80211_client_probe_event(struct wpa_driver_nl80211_data *drv,
++static void nl80211_client_probe_event(struct i802_bss *bss,
+ 				       struct nlattr **tb)
+ {
+ 	union wpa_event_data data;
+@@ -2655,7 +2655,7 @@ static void nl80211_client_probe_event(s
+ 
+ 	os_memset(&data, 0, sizeof(data));
+ 	os_memcpy(data.client_poll.addr, addr, ETH_ALEN);
+-	wpa_supplicant_event(drv->ctx, EVENT_DRIVER_CLIENT_POLL_OK, &data);
++	wpa_supplicant_event(bss->ctx, EVENT_DRIVER_CLIENT_POLL_OK, &data);
+ }
+ 
+ 
+@@ -2730,7 +2730,7 @@ static void nl80211_tdls_oper_event(stru
+ }
+ 
+ 
+-static void nl80211_connect_failed_event(struct wpa_driver_nl80211_data *drv,
++static void nl80211_connect_failed_event(struct i802_bss *bss,
+ 					 struct nlattr **tb)
+ {
+ 	union wpa_event_data data;
+@@ -2763,7 +2763,7 @@ static void nl80211_connect_failed_event
+ 		return;
+ 	}
+ 
+-	wpa_supplicant_event(drv->ctx, EVENT_CONNECT_FAILED_REASON, &data);
++	wpa_supplicant_event(bss->ctx, EVENT_CONNECT_FAILED_REASON, &data);
+ }
+ 
+ 
+@@ -4126,7 +4126,7 @@ static void nl80211_port_authorized(stru
+ }
+ 
+ 
+-static void nl80211_sta_opmode_change_event(struct wpa_driver_nl80211_data *drv,
++static void nl80211_sta_opmode_change_event(struct i802_bss *bss,
+ 					    struct nlattr **tb)
+ {
+ 	union wpa_event_data ed;
+@@ -4195,7 +4195,7 @@ static void nl80211_sta_opmode_change_ev
+ 	if (tb[NL80211_ATTR_NSS])
+ 		ed.sta_opmode.rx_nss = nla_get_u8(tb[NL80211_ATTR_NSS]);
+ 
+-	wpa_supplicant_event(drv->ctx, EVENT_STATION_OPMODE_CHANGED, &ed);
++	wpa_supplicant_event(bss->ctx, EVENT_STATION_OPMODE_CHANGED, &ed);
+ }
+ 
+ 
+@@ -5241,13 +5241,13 @@ static void do_process_drv_event(struct
+ 		nl80211_pmksa_candidate_event(drv, tb);
+ 		break;
+ 	case NL80211_CMD_PROBE_CLIENT:
+-		nl80211_client_probe_event(drv, tb);
++		nl80211_client_probe_event(bss, tb);
+ 		break;
+ 	case NL80211_CMD_TDLS_OPER:
+ 		nl80211_tdls_oper_event(drv, tb);
+ 		break;
+ 	case NL80211_CMD_CONN_FAILED:
+-		nl80211_connect_failed_event(drv, tb);
++		nl80211_connect_failed_event(bss, tb);
+ 		break;
+ 	case NL80211_CMD_FT_EVENT:
+ 		mlme_event_ft_event(drv, tb);
+@@ -5268,7 +5268,7 @@ static void do_process_drv_event(struct
+ 		nl80211_port_authorized(drv, tb);
+ 		break;
+ 	case NL80211_CMD_STA_OPMODE_CHANGED:
+-		nl80211_sta_opmode_change_event(drv, tb);
++		nl80211_sta_opmode_change_event(bss, tb);
+ 		break;
+ 	case NL80211_CMD_UPDATE_OWE_INFO:
+ 		mlme_event_dh_event(drv, bss, tb);

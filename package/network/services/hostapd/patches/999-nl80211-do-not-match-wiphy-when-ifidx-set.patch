@@ -1,0 +1,27 @@
+From: DeepMindFuck <87690184+DeepMindFuck@users.noreply.github.com>
+Subject: [PATCH] nl80211: do not match wiphy_idx fallback when NL80211_ATTR_IFINDEX is set
+
+On multi-radio single-wiphy drivers (such as MT7996 where 2.4G phy0.0-ap0
+and 5G phy0.1-ap0 share wiphy #0 as separate drv instances), events like
+NL80211_CMD_PROBE_CLIENT carry NL80211_ATTR_WIPHY + NL80211_ATTR_IFINDEX
+without NL80211_ATTR_WDEV.
+
+In nl80211_get_event_bss(), the wiphy_idx fallback did not require
+ifidx == -1, causing the first drv on the wiphy (phy0.0-ap0) to match
+and consume events addressed to phy0.1-ap0, and process_global_event()
+then terminated early because ifidx != -1. Consequently 5GHz POLL_STA
+never delivered AP-STA-POLL-OK to phy0.1-ap0.
+
+Restrict the wiphy_idx fallback to events without a specific ifindex.
+
+--- a/src/drivers/driver_nl80211_event.c
++++ b/src/drivers/driver_nl80211_event.c
+@@ -5195,7 +5195,7 @@ nl80211_get_event_bss(struct wpa_driver_
+ 		if ((ifidx == -1 && !wiphy_idx_set && !wdev_id_set) ||
+ 		    (bss->br_ifindex > 0 &&
+ 		     nl80211_has_ifidx(drv, bss->br_ifindex, ifidx)) ||
+-		    (!wdev_id_set && wiphy_idx_set &&
++		    (ifidx == -1 && !wdev_id_set && wiphy_idx_set &&
+ 		     wiphy_idx == wiphy_idx_rx) ||
+ 		    (wdev_id_set && bss->wdev_id_set &&
+ 		     wdev_id == bss->wdev_id))

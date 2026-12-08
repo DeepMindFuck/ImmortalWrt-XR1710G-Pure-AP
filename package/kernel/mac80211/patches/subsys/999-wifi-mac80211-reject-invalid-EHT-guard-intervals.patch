@@ -1,0 +1,19 @@
+From: Zhao Li <enderaoelyther@gmail.com>
+Subject: [PATCH] wifi: mac80211: reject invalid EHT guard intervals in airtime estimates
+
+Backport of upstream Linux 6.18.66 commit 582edbdbc5d288bd128b54935738fe38f15c8c29.
+Reject EHT guard interval values above NL80211_RATE_INFO_EHT_GI_3_2 so
+EHT_GROUP_IDX() cannot index the wrong bandwidth group or read past
+airtime_mcs_groups.
+
+--- a/net/mac80211/airtime.c
++++ b/net/mac80211/airtime.c
+@@ -550,6 +550,8 @@ u32 ieee80211_calc_rx_airtime(struct iee
+ 		group = HE_GROUP_IDX(streams, status->he_gi, bw);
+ 		break;
+ 	case RX_ENC_EHT:
++		if (status->eht.gi > NL80211_RATE_INFO_EHT_GI_3_2)
++			return 0;
+ 		streams = status->nss;
+ 		idx = status->rate_idx;
+ 		group = EHT_GROUP_IDX(streams, status->eht.gi, bw);

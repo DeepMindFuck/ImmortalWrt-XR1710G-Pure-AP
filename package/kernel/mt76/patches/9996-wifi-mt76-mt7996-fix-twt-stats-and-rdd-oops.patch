@@ -1,0 +1,69 @@
+Subject: [PATCH] wifi: mt76: mt7996: pass mt7996_dev directly in twt_stats and rdd_monitor debugfs
+---
+diff --git a/mt7996/debugfs.c b/mt7996/debugfs.c
+index a39ceba..12192ee 100644
+--- a/mt7996/debugfs.c
++++ b/mt7996/debugfs.c
+@@ -256,9 +256,9 @@ DEFINE_DEBUGFS_ATTRIBUTE(fops_radar_trigger, NULL,
+ 			 mt7996_radar_trigger, "%lld\n");
+ 
+ static int
+-mt7996_rdd_monitor(struct seq_file *s, void *data)
++mt7996_rdd_monitor_show(struct seq_file *s, void *data)
+ {
+-	struct mt7996_dev *dev = dev_get_drvdata(s->private);
++	struct mt7996_dev *dev = s->private;
+ 	struct cfg80211_chan_def *chandef = &dev->rdd2_chandef;
+ 	const char *bw;
+ 	int ret = 0;
+@@ -302,6 +302,8 @@ out:
+ 	return ret;
+ }
+ 
++DEFINE_SHOW_ATTRIBUTE(mt7996_rdd_monitor);
++
+ static int
+ mt7996_fw_debug_wm_set(void *data, u64 val)
+ {
+@@ -856,9 +858,9 @@ mt7996_xmit_queues_show(struct seq_file *file, void *data)
+ DEFINE_SHOW_ATTRIBUTE(mt7996_xmit_queues);
+ 
+ static int
+-mt7996_twt_stats(struct seq_file *s, void *data)
++mt7996_twt_stats_show(struct seq_file *s, void *data)
+ {
+-	struct mt7996_dev *dev = dev_get_drvdata(s->private);
++	struct mt7996_dev *dev = s->private;
+ 	struct mt7996_twt_flow *iter;
+ 
+ 	mutex_lock(&dev->mt76.mutex);
+@@ -881,6 +883,8 @@ mt7996_twt_stats(struct seq_file *s, void *data)
+ 	return 0;
+ }
+ 
++DEFINE_SHOW_ATTRIBUTE(mt7996_twt_stats);
++
+ /* The index of RF registers use the generic regidx, combined with two parts:
+  * WF selection [31:24] and offset [11:0].
+  */
+@@ -968,16 +972,16 @@ int mt7996_init_debugfs(struct mt7996_dev *dev)
+ 			    &mt7996_fw_util_wa_fops);
+ 	debugfs_create_file("implicit_txbf", 0600, dir, dev,
+ 			    &fops_implicit_txbf);
+-	debugfs_create_devm_seqfile(dev->mt76.dev, "twt_stats", dir,
+-				    mt7996_twt_stats);
++	debugfs_create_file("twt_stats", 0444, dir, dev,
++			    &mt7996_twt_stats_fops);
+ 	debugfs_create_file("rf_regval", 0600, dir, dev, &fops_rf_regval);
+ 	debugfs_create_file("vow_atf", 0600, dir, dev, &fops_vow_atf);
+ 
+ 	debugfs_create_u32("dfs_hw_pattern", 0400, dir, &dev->hw_pattern);
+ 	debugfs_create_file("radar_trigger", 0200, dir, dev,
+ 			    &fops_radar_trigger);
+-	debugfs_create_devm_seqfile(dev->mt76.dev, "rdd_monitor", dir,
+-				    mt7996_rdd_monitor);
++	debugfs_create_file("rdd_monitor", 0444, dir, dev,
++			    &mt7996_rdd_monitor_fops);
+ 
+ 	dev->debugfs_dir = dir;
+ 

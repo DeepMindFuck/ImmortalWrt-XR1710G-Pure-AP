@@ -20,9 +20,12 @@ gemtek,w1700k-ubi)
 		sleep 1
 	done
 
-	if ! uci -q get wireless.radio0 >/dev/null 2>&1; then
-		/sbin/wifi config 2>/dev/null
+	# Preserve existing wireless configuration across sysupgrade;
+	# only apply board radio defaults on fresh first boot.
+	if uci -q get wireless.radio0 >/dev/null 2>&1; then
+		exit 0
 	fi
+	/sbin/wifi config 2>/dev/null
 	uci -q get wireless.radio0 >/dev/null 2>&1 || exit 0
 
 	uci set wireless.radio0.channel='auto'

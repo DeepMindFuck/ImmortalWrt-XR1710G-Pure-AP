@@ -1,0 +1,17 @@
+From: John Crispin <john@phrozen.org>
+Subject: [PATCH] clk: en7523: do not sleep in the EN7581 PCIe clock disable (rebased for regmap)
+
+en7581_pci_disable() runs with the clock enable spinlock held and IRQs off.
+Drop usleep_range(1000, 2000) to avoid "BUG: scheduling while atomic".
+Rebased onto naoki66's regmap conversion (600-01).
+
+--- a/drivers/clk/clk-en7523.c
++++ b/drivers/clk/clk-en7523.c
+@@ -981,7 +981,6 @@ static void en7581_pci_disable(struct cl
+ 
+ 	mask = REG_PCI_CONTROL_REFCLK_EN0 | REG_PCI_CONTROL_REFCLK_EN1;
+ 	regmap_clear_bits(map, REG_PCI_CONTROL, mask);
+-	usleep_range(1000, 2000);
+ }
+ 
+ static const struct regmap_config en7523_clk_regmap_config = {
