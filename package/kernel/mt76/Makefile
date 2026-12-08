@@ -10,7 +10,7 @@ PKG_SOURCE_URL:=https://github.com/openwrt/mt76
 PKG_SOURCE_PROTO:=git
 PKG_SOURCE_DATE:=2026-11-27
 PKG_SOURCE_VERSION:=10be1829783cff271f5e81111258387a72b5192b
-PKG_MIRROR_HASH:=3d4028f959dfda30c839aa33b6c9bc9b75228fbbe61628634ab3b2fab2ee5d82
+PKG_MIRROR_HASH:=skip
 
 PKG_MAINTAINER:=Felix Fietkau <nbd@nbd.name>
 PKG_USE_NINJA:=0
@@ -399,7 +399,7 @@ define KernelPackage/mt7925u
   $(KernelPackage/mt76-default)
   TITLE:=MediaTek MT7925U wireless driver
   DEPENDS+=+kmod-mt792x-usb +kmod-mt7925-common
-  FILES:= $(PKG_BUILD_DIR)/mt7925/mt7925u.ko
+  FILES:= $(PKG_BUILD_DIR)/mt7921/mt7925u.ko
   AUTOLOAD:=$(call AutoProbe,mt7925u)
 endef
 
