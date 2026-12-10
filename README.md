@@ -19,7 +19,7 @@
 
 > **`pure-ap`** is a long-term maintained branch forked from [naoki66/ImmortalWrt-for-Gemtek-brightspeed](https://github.com/naoki66/ImmortalWrt-for-Gemtek-brightspeed), engineered specifically for the **Brightspeed / Gemtek XR1710G** (Airoha AN7581 quad-core ARM Cortex-A53 · 2 GiB RAM · MediaTek MT7996 BE19000 tri-band Wi-Fi 7 · Dual 10G USXGMII + Dual 1G RJ45).
 >
-> Building directly on upstream open-source work, this branch upgrades the kernel and wireless stack to **`Linux 6.18.66` + `mac80211 7.2-r20` + `mt76 2026-11-27` + `hostapd 2026-08-07`**, resolves 10 deep hardware/driver defects (including upstream `hostapd` single-wiphy 5 GHz `POLL_STA` silent drops, missing AN7581 `cpu-die-thermal` zone, 5 GHz PA saturation, high-throughput `RT throttling`, and incremental-build `net_device` ABI mismatches), and delivers a **152-package, 4-port all-bridged, zero-bloat Layer-2 Access Point firmware** hardened for 24×7 unattended operation.
+> Building directly on upstream open-source work, this branch upgrades the kernel and wireless stack to **`Linux 6.18.66` + `mac80211 7.2-r20` + `mt76 2026-11-27-r15` (+27 upstream `2026-12-08` fixes) + `hostapd 2026-08-07`**, resolves 10 deep hardware/driver defects (including upstream `hostapd` single-wiphy 5 GHz `POLL_STA` silent drops, missing AN7581 `cpu-die-thermal` zone, 5 GHz PA saturation, high-throughput `RT throttling`, and incremental-build `net_device` ABI mismatches), and delivers a **152-package, 4-port all-bridged, zero-bloat Layer-2 Access Point firmware** hardened for 24×7 unattended operation.
 
 ---
 

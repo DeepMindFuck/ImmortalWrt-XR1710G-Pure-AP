@@ -19,7 +19,7 @@
 
 > 本项目是 [naoki66/ImmortalWrt-for-Gemtek-brightspeed](https://github.com/naoki66/ImmortalWrt-for-Gemtek-brightspeed) 的 **`pure-ap` 长期维护分支**，专攻 **Brightspeed / Gemtek XR1710G**（Airoha AN7581 四核 A53 · 2 GiB 内存 · MT7996 BE19000 三频 Wi-Fi 7 · 双 10G USXGMII + 双 1G 电口）。
 >
-> 在完整继承上游开源成果的基础上，我们把底层无线与内核栈升级至 **`Linux 6.18.66` + `mac80211 7.2-r20` + `mt76 2026-11-27` + `hostapd 2026-08-07`**，深度修复了 10 处长期困扰 XR1710G / MT7996 玩家的隐蔽缺陷（含上游 `hostapd` Wi-Fi 7 单 wiphy 5G `POLL_STA` 静默丢包、AN7581 双温区缺失、5G PA 饱和降速、高吞吐 `RT throttling`、增量编译 ABI 错位变砖等），并打磨出一套 **152 包、四口全桥接、零路由冗余、7×24 极致稳定的纯 L2 AP 固件**。
+> 在完整继承上游开源成果的基础上，我们把底层无线与内核栈升级至 **`Linux 6.18.66` + `mac80211 7.2-r20` + `mt76 2026-11-27-r15`（合入 27 笔 `2026-12-08` 上游修复）+ `hostapd 2026-08-07`**，深度修复了 10 处长期困扰 XR1710G / MT7996 玩家的隐蔽缺陷（含上游 `hostapd` Wi-Fi 7 单 wiphy 5G `POLL_STA` 静默丢包、AN7581 双温区缺失、5G PA 饱和降速、高吞吐 `RT throttling`、增量编译 ABI 错位变砖等），并打磨出一套 **152 包、四口全桥接、零路由冗余、7×24 极致稳定的纯 L2 AP 固件**。
 
 ---
 
@@ -275,7 +275,7 @@ bash scripts/pure-ap/build-local.sh
 - **[iscle/openwrt](https://github.com/iscle/openwrt)**（PR #2）— `mt7996` 软重启前复位与关机静默 DMA 补丁来源
 - **[YYH2913/openwrt](https://github.com/YYH2913/openwrt)** — XR1710G Linux 6.18 内核集成参考
 - **[hurrian/openwrt-w1700k](https://github.com/hurrian/openwrt-w1700k)** — PCIe 3.0 x2 速度协商参考
-- **[lvcdy/openwrt_xr1710g](https://github.com/lvcdy/openwrt_xr1710g)** — XR1710G 早期分区与 PHY 移植参考
+- **[lvcdy/openwrt_xr1710g](https://github.com/lvcdy/openwrt_xr1710g)** — 早期 XR1710G 分区与 PHY 移植参考
 - **[Gilly1970/Gemtek-W1700K](https://github.com/Gilly1970/Gemtek-W1700K)** — Airoha 风扇控制参考
 - 以及各项内核/驱动补丁的原作者：**John Crispin**（`clk-en7523` 原子态睡眠修复）、**Shayne Chen**（`mt7996` `reg_lock` irqsave 防 Panic）、**liujixings**（PPE `flow_stats` 报告修复）、**Lorenzo Bianconi**（Airoha NPU 驱动框架）、**Zhao Li**（`mac80211` EHT GI 边界检查）。
 
