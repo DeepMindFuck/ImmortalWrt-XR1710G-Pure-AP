@@ -47,12 +47,12 @@ index 51a6c27..e0963f1 100644
  	return 0;
  }
  
--int mt7996_mcu_get_temperature(struct mt76_phy *phy)
-+int mt7996_mcu_get_temperature(struct mt76_phy *phy, int *temp)
+-int mt7996_mcu_get_temperature(struct mt7996_phy *phy)
++int mt7996_mcu_get_temperature(struct mt7996_phy *phy, int *temp)
  {
  #define TEMPERATURE_QUERY 0
  #define GET_TEMPERATURE 0
-@@ -9251,7 +9251,6 @@ int mt7996_mcu_get_temperature(struct mt76_phy *phy)
+@@ -9251,7 +9251,6 @@ int mt7996_mcu_get_temperature(struct mt7996_phy *phy)
  	} __packed * res;
  	struct sk_buff *skb;
  	int ret;
@@ -60,7 +60,7 @@ index 51a6c27..e0963f1 100644
  
  	ret = mt76_mcu_send_and_get_msg(&phy->dev->mt76,
  					MCU_WM_UNI_CMD(THERMAL) |
-@@ -9265,10 +9264,10 @@ int mt7996_mcu_get_temperature(struct mt76_phy *phy)
+@@ -9265,10 +9264,10 @@ int mt7996_mcu_get_temperature(struct mt7996_phy *phy)
  	}
  
  	res = (void *)skb->data;
@@ -72,19 +72,20 @@ index 51a6c27..e0963f1 100644
 +	return 0;
  }
  
- int mt7996_mcu_set_thermal_throttling(struct mt76_phy *phy, u8 state)
+ int mt7996_mcu_set_thermal_throttling(struct mt7996_phy *phy, u8 state)
 diff --git a/mt7996/mt7996.h b/mt7996/mt7996.h
 index 9cb3250..cb27d36 100644
 --- a/mt7996/mt7996.h
 +++ b/mt7996/mt7996.h
-@@ -1068,7 +1068,7 @@ int mt7996_mcu_set_timing(struct mt76_phy *phy, struct ieee80211_vif *vif,
+@@ -1068,7 +1068,7 @@ int mt7996_mcu_set_timing(struct mt7996_phy *phy, struct ieee80211_vif *vif,
  			  struct ieee80211_bss_conf *link_conf);
  int mt7996_mcu_set_bssid_mapping_addr(struct mt76_dev *dev, u8 band_idx);
- int mt7996_mcu_get_chan_mib_info(struct mt76_phy *phy, bool chan_switch);
--int mt7996_mcu_get_temperature(struct mt76_phy *phy);
-+int mt7996_mcu_get_temperature(struct mt76_phy *phy, int *temp);
- int mt7996_mcu_set_thermal_throttling(struct mt76_phy *phy, u8 state);
- int mt7996_mcu_set_thermal_protect(struct mt76_phy *phy, bool enable);
- int mt7996_mcu_set_txpower_sku(struct mt76_phy *phy);
+ int mt7996_mcu_get_chan_mib_info(struct mt7996_phy *phy, bool chan_switch);
+-int mt7996_mcu_get_temperature(struct mt7996_phy *phy);
++int mt7996_mcu_get_temperature(struct mt7996_phy *phy, int *temp);
+ int mt7996_mcu_set_thermal_throttling(struct mt7996_phy *phy, u8 state);
+ int mt7996_mcu_set_thermal_protect(struct mt7996_phy *phy, bool enable);
+ int mt7996_mcu_set_txpower_sku(struct mt7996_phy *phy);
 -- 
 2.43.0
+
