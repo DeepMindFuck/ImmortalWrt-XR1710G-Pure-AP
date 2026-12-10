@@ -1,0 +1,47 @@
+From a1d564c8609a6973326612f9d711e4f7004d4c9a Mon Sep 17 00:00:00 2001
+From: Felix Fietkau <nbd@nbd.name>
+Date: Sun, 6 Dec 2026 17:20:02 +0100
+Subject: [PATCH] wifi: mt76: mt7996: fix basic rate initialization
+
+Since the basic rate table holds two entries per rate, the entry of
+mt76_rates[i] is MT7996_BASIC_RATES_TBL + 2 * i. mt7996_vif_link_add()
+still sets MT7996_BASIC_RATES_TBL + 4 for a link outside 2.4 GHz, which
+is CCK 5.5 Mbit/s and not OFDM 6 Mbit/s. A link that receives
+BSS_CHANGED_BASIC_RATES gets the right entry later, but the offchannel
+link of a scan or a remain-on-channel never does, so probe requests on
+5 and 6 GHz go out at a CCK rate.
+
+Use the OFDM 6 Mbit/s entry for a link outside 2.4 GHz.
+
+Based on a fix in the MediaTek SDK.
+
+Fixes: 254ab81f3b82 ("wifi: mt76: connac: add beacon duplicate TX mode support for mt7996")
+Signed-off-by: Felix Fietkau <nbd@nbd.name>
+
+diff --git a/mt7996/main.c b/mt7996/main.c
+index 7645962..15596d0 100644
+--- a/mt7996/main.c
++++ b/mt7996/main.c
+@@ -479,7 +479,7 @@ int mt7996_vif_link_add(struct mt76_phy *mphy, struct ieee80211_vif *vif,
+ 		vif->offload_flags = 0;
+ 
+ 	if (phy->mt76->chandef.chan->band != NL80211_BAND_2GHZ)
+-		mlink->basic_rates_idx = MT7996_BASIC_RATES_TBL + 4;
++		mlink->basic_rates_idx = MT7996_BASIC_RATES_TBL_OFDM;
+ 	else
+ 		mlink->basic_rates_idx = MT7996_BASIC_RATES_TBL;
+ 
+diff --git a/mt7996/mt7996.h b/mt7996/mt7996.h
+index 2351eba..3fa6e1e 100644
+--- a/mt7996/mt7996.h
++++ b/mt7996/mt7996.h
+@@ -118,6 +118,7 @@
+ 
+ /* NOTE: used to map mt76_rates. idx may change if firmware expands table */
+ #define MT7996_BASIC_RATES_TBL		31
++#define MT7996_BASIC_RATES_TBL_OFDM	(MT7996_BASIC_RATES_TBL + 4 * 2)
+ #define MT7996_BEACON_RATES_TBL		25
+ 
+ #define MT7996_THERMAL_THROTTLE_MAX	100
+-- 
+2.43.0

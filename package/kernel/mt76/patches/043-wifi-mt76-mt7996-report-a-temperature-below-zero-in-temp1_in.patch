@@ -1,0 +1,90 @@
+From 523062e3ffd557334d3cea7afaac4cc1cc385260 Mon Sep 17 00:00:00 2001
+From: Felix Fietkau <nbd@nbd.name>
+Date: Tue, 1 Dec 2026 00:31:14 +0100
+Subject: [PATCH] wifi: mt76: mt7996: report a temperature below zero in
+ temp1_input
+
+mt7996_mcu_get_temperature() returns the temperature in the same int as
+an error code, and mt7996_thermal_temp_show() takes every negative value
+for an error. The firmware reports from -40 to 125 degrees Celsius, so
+a read of temp1_input below zero fails with an unrelated error code,
+for example -EIO at -5 degrees.
+
+Return the temperature through a pointer and print it as a signed value.
+
+Fixes: 6879b2e94172 ("wifi: mt76: mt7996: add thermal sensor device support")
+Signed-off-by: Felix Fietkau <nbd@nbd.name>
+
+diff --git a/mt7996/init.c b/mt7996/init.c
+index 81b0e88..4a0e222 100644
+--- a/mt7996/init.c
++++ b/mt7996/init.c
+@@ -116,14 +116,15 @@ static ssize_t mt7996_thermal_temp_show(struct device *dev,
+ 	struct mt7996_phy *phy = dev_get_drvdata(dev);
+ 	int i = to_sensor_dev_attr(attr)->index;
+ 	int temperature;
++	int ret;
+ 
+ 	switch (i) {
+ 	case 0:
+-		temperature = mt7996_mcu_get_temperature(phy);
+-		if (temperature < 0)
+-			return temperature;
++		ret = mt7996_mcu_get_temperature(phy, &temperature);
++		if (ret)
++			return ret;
+ 		/* display in millidegree celcius */
+-		return sprintf(buf, "%u\n", temperature * 1000);
++		return sprintf(buf, "%d\n", temperature * 1000);
+ 	case 1:
+ 	case 2:
+ 		return sprintf(buf, "%u\n",
+diff --git a/mt7996/mcu.c b/mt7996/mcu.c
+index 51a6c27..e0963f1 100644
+--- a/mt7996/mcu.c
++++ b/mt7996/mcu.c
+@@ -9220,7 +9220,7 @@ out:
+ 	return 0;
+ }
+ 
+-int mt7996_mcu_get_temperature(struct mt76_phy *phy)
++int mt7996_mcu_get_temperature(struct mt76_phy *phy, int *temp)
+ {
+ #define TEMPERATURE_QUERY 0
+ #define GET_TEMPERATURE 0
+@@ -9251,7 +9251,6 @@ int mt7996_mcu_get_temperature(struct mt76_phy *phy)
+ 	} __packed * res;
+ 	struct sk_buff *skb;
+ 	int ret;
+-	u32 temp;
+ 
+ 	ret = mt76_mcu_send_and_get_msg(&phy->dev->mt76,
+ 					MCU_WM_UNI_CMD(THERMAL) |
+@@ -9265,10 +9264,10 @@ int mt7996_mcu_get_temperature(struct mt76_phy *phy)
+ 	}
+ 
+ 	res = (void *)skb->data;
+-	temp = le32_to_cpu(res->temperature);
++	*temp = (s32)le32_to_cpu(res->temperature);
+ 	dev_kfree_skb(skb);
+ 
+-	return temp;
++	return 0;
+ }
+ 
+ int mt7996_mcu_set_thermal_throttling(struct mt76_phy *phy, u8 state)
+diff --git a/mt7996/mt7996.h b/mt7996/mt7996.h
+index 9cb3250..cb27d36 100644
+--- a/mt7996/mt7996.h
++++ b/mt7996/mt7996.h
+@@ -1068,7 +1068,7 @@ int mt7996_mcu_set_timing(struct mt76_phy *phy, struct ieee80211_vif *vif,
+ 			  struct ieee80211_bss_conf *link_conf);
+ int mt7996_mcu_set_bssid_mapping_addr(struct mt76_dev *dev, u8 band_idx);
+ int mt7996_mcu_get_chan_mib_info(struct mt76_phy *phy, bool chan_switch);
+-int mt7996_mcu_get_temperature(struct mt76_phy *phy);
++int mt7996_mcu_get_temperature(struct mt76_phy *phy, int *temp);
+ int mt7996_mcu_set_thermal_throttling(struct mt76_phy *phy, u8 state);
+ int mt7996_mcu_set_thermal_protect(struct mt76_phy *phy, bool enable);
+ int mt7996_mcu_set_txpower_sku(struct mt76_phy *phy);
+-- 
+2.43.0

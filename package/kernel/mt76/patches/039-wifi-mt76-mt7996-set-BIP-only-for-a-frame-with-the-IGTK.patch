@@ -1,0 +1,39 @@
+From b62349e03bc49920ba91f3770b839af2f906ad46 Mon Sep 17 00:00:00 2001
+From: Felix Fietkau <nbd@nbd.name>
+Date: Sun, 6 Dec 2026 17:16:27 +0100
+Subject: [PATCH] wifi: mt76: mt7996: set BIP only for a frame with the IGTK
+
+Since the cipher check was removed from mt7996_mac_write_txwi_80211(),
+BIP is set for every group addressed robust Management frame with a
+key. A group addressed privacy Action frame of a mesh carries the GTK
+of the mesh, which mt7996 offloads for CCMP-256, GCMP and GCMP-256.
+Such a frame, for example an HWMP path selection frame, then gets the
+BIP flag and loses the protect flag, while 802.11-2024 requires its
+encryption with the mesh GTK. On a 4-address AP VLAN,
+ieee80211_tx_h_select_key() takes the pairwise key of the VLAN station
+first, also for a group addressed frame, with the same result.
+
+Set BIP only for the IGTK: leave out group addressed privacy Action
+frames and frames queued for a station, as mac80211 does when it picks
+the key.
+
+Fixes: 0337355cc217 ("wifi: mt76: mt7996: remove unnecessary key->cipher check for BIP frames")
+Signed-off-by: Felix Fietkau <nbd@nbd.name>
+
+diff --git a/mt7996/mac.c b/mt7996/mac.c
+index 855091b..ce056fd 100644
+--- a/mt7996/mac.c
++++ b/mt7996/mac.c
+@@ -731,7 +731,9 @@ mt7996_mac_write_txwi_80211(struct mt7996_dev *dev, __le32 *txwi,
+ 	    (wcid->hw_key_idx2 == 6 || wcid->hw_key_idx2 == 7))
+ 		hw_bigtk = true;
+ 
+-	if ((key && multicast && ieee80211_is_robust_mgmt_frame(skb)) || hw_bigtk) {
++	if ((key && multicast && !wcid->sta &&
++	     ieee80211_is_robust_mgmt_frame(skb) &&
++	     !ieee80211_is_group_privacy_action(skb)) || hw_bigtk) {
+ 		val |= MT_TXD1_BIP;
+ 		txwi[3] &= ~cpu_to_le32(MT_TXD3_PROTECT_FRAME);
+ 	}
+-- 
+2.43.0
