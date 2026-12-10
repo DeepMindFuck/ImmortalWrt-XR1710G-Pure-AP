@@ -37,6 +37,9 @@
 | `package/kernel/mt76/patches/128-wifi-mt76-mt7996-npu-reset-and-ser-recovery.patch` | 重基适配 `10be1829` | 全芯片复位与 L1 SER 恢复后正确重启 NPU |
 | `package/kernel/mt76/patches/133-mt7996-reset-before-master-and-quiesce-on-shutdown.patch` | `iscle/openwrt` PR #2 适配 | 探测前先复位共享射频；关机/软重启时清除双接口 Bus Master 防止热重启遗留 DMA 异常 |
 | `package/kernel/mt76/patches/134-mt7996-use-five-second-channel-MIB-query-deadline.patch` | 重基适配 `10be1829` | 放宽信道 MIB 查询超时阈值至 5 秒，降低高负载下误超时 |
+| `package/kernel/mt76/patches/010-*` ~ `022-*`（13 笔） | `openwrt/mt76` master (`10be182..ddead0a`) | 补齐 RX `hdr_gap` 越界防崩、TXS 越界读、`mt76_tx` 空指针、L1 SER `wiphy_lock`、EHT 能力小端读取、分链路 TX 统计、NPU RX/probe 清理与负 MCU 命令保留 |
+| `package/kernel/mt76/patches/030-*` ~ `043-*`（14 笔） | `openwrt/mt76` `2026-12-08` AP 安全/稳定性修复 | 补齐 IGTK/BIP 释放后使用（UAF）、密钥安装 `GFP_KERNEL`/索引竞态、`rx_lock` 下 PN 初始化、Disassoc 走 ALTX 防休眠卡顿、5G 基础速率、TX status 清理、补丁信号量超时释放与零下温传上报 |
+| `package/kernel/mt76/Makefile` (`PKG_RELEASE 15`) | `openwrt/openwrt@789ea1cb` | 启用 `-DCONFIG_MAC80211_DEBUGFS` 补齐每终端 `mt7996` debugfs 诊断接口，保持与 `Linux 6.18.66` / `mac80211 7.2-r20` 零 ABI 变动 |
 | `package/kernel/mac80211/patches/subsys/999-wifi-mac80211-reject-invalid-EHT-guard-intervals.patch` | Zhao Li（Linux 6.18.66 backport） | 在 `ieee80211_calc_rx_airtime()` 拦截超出 `NL80211_RATE_INFO_EHT_GI_3_2` 的非法 EHT GI，防止越界查表 |
 
 ---

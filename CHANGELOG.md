@@ -2,6 +2,21 @@
 
 All notable changes to the **XR1710G Pure AP** branch are documented here.
 
+## v6.18.66-ap-r2 (2026-12-10) — Upstream `mt76`/`mt7996` 27-Patch Stability & Security Update
+
+### Upstream `openwrt/mt76` Sync (`PKG_RELEASE 14 -> 15`, Zero Kernel/mac80211 ABI Change)
+- **13 upstream `openwrt/mt76` master fixes (`10be182..ddead0a`, patches `010`–`022`)**:
+  - RX/TX memory safety & crash prevention: drop RX frame with header gap past end (`a1b7ca9`), fix out-of-bounds read in `mt7996_mac_add_txs` (`2c24456`), fix possible NULL dereference in `mt76_tx` (`2ca4d42`), drop first fragment without Ethernet header (`025dd5b`).
+  - Wi-Fi 7 & stability: hold `wiphy_lock` in L1 SER reset work (`e246c9c`), read station EHT capabilities as little-endian (`cfbd829`), report per-link TX statistics (`5d85015`), preserve negative MCU command IDs (`b8dadd9`), clean up NPU RX queue DMA / stop hardware on probe failure (`c876420`, `5379739`), reorder RX frames when WED does not handle RX (`eca8d9c`).
+- **14 surgical `2026-12-08` AP security & stability fixes (patches `030`–`043`)**:
+  - Management frame & key-install hardening: fix IGTK/BIP use-after-free (`5814171`, `b62349e`), allocate key command with `GFP_KERNEL` (`f53f363`), set `wcid` key index only after install (`fa2e4b5`), set pairwise key RX PN state under `rx_lock` (`cdb5300`), route disassoc packets to ALTX queue to prevent PS queue stalls (`77c0a0a`).
+  - Driver robustness: fix 5 GHz basic rate initialization (`a1d564c`), clear stale control data in TX status (`fae026e`), release patch semaphore on timeout (`d602594`, `061fbf4`), guard negative firmware TX time step (`c2a2ca6`), report sub-zero temperatures (`523062e`), and fix MTD/OF reference leaks (`ad61d01`, `e23b39f`).
+- **Makefile (`openwrt/openwrt@789ea1cb`)**: Define `-DCONFIG_MAC80211_DEBUGFS` when `CONFIG_PACKAGE_MAC80211_DEBUGFS=y` to enable per-station `mt7996` debugfs diagnostics.
+
+### Hardware Verification Summary
+- Preserves byte-identical `kernel-1` (`Linux 6.18.66`), `fdt-1`, `mac80211 7.2-r20`, `wpad`, and all Pure AP hardening (`mt76.npu_enable=0`, `ap-irq-rps.sh` CPU2/CPU1 IRQ offload, `hostapd` `998/999` `POLL_STA` fix).
+- Built on top of 50h+ continuous zero-Oops soak validation on real XR1710G hardware and verified live after `sysupgrade` (0 Oops, 0 SER resets `WM 0 / WA 0`, 0 `RT throttling`, 5 GHz 160 MHz `EHT-MCS 11` `2401.9 Mbps` with ~1.15% TX PER, 2.4 GHz tuned to `ch1 + 19 dBm`).
+
 ## v6.18.66-ap-r1 (2026-12-09) — Initial Open-Source Pure AP Release
 
 ### Upstream Sync
