@@ -1,0 +1,42 @@
+From 8d9a8a3ba18c06fc36f2035f40b3b7092141691f Mon Sep 17 00:00:00 2001
+From: Felix Fietkau <nbd@nbd.name>
+Date: Sun, 29 Nov 2026 20:31:15 +0100
+Subject: [PATCH] wifi: mt76: mt7996: name the link and the error of a failed
+ key install
+
+mt7996_key_iter() installs the keys of an interface or a station on a
+link that is added. If an install fails, it warns without the key, the
+link or the error. mac80211 still holds the key as uploaded, so it does
+not encrypt frames for that link in software.
+
+Print the key index, the link and the error in the warning.
+
+Reviewed-by: Lorenzo Bianconi <lorenzo@kernel.org>
+Link: https://patch.msgid.link/20261129193131.3367661-5-nbd@nbd.name
+Signed-off-by: Felix Fietkau <nbd@nbd.name>
+
+diff --git a/mt7996/main.c b/mt7996/main.c
+index 74438df..3ab9b53 100644
+--- a/mt7996/main.c
++++ b/mt7996/main.c
+@@ -295,6 +295,7 @@ mt7996_key_iter(struct ieee80211_hw *hw, struct ieee80211_vif *vif,
+ 		void *data)
+ {
+ 	struct mt7996_key_iter_data *it = data;
++	int err;
+ 
+ 	if (sta != it->sta)
+ 		return;
+@@ -302,7 +303,9 @@ mt7996_key_iter(struct ieee80211_hw *hw, struct ieee80211_vif *vif,
+ 	if (key->link_id >= 0 && key->link_id != it->link_id)
+ 		return;
+ 
+-	WARN_ON(mt7996_set_hw_key(hw, it->cmd, vif, sta, it->link_id, key));
++	err = mt7996_set_hw_key(hw, it->cmd, vif, sta, it->link_id, key);
++	WARN(err, "key %d not installed on link %u: %d\n", key->keyidx,
++	     it->link_id, err);
+ }
+ 
+ static void mt7996_vif_link_teardown(struct mt7996_phy *phy,
+-- 
+2.43.0

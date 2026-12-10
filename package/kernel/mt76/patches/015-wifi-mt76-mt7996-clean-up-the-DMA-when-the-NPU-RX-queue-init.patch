@@ -1,0 +1,97 @@
+From c87642045034ae302215920b5069e4138996f917 Mon Sep 17 00:00:00 2001
+From: Felix Fietkau <nbd@nbd.name>
+Date: Sun, 29 Nov 2026 20:31:14 +0100
+Subject: [PATCH] wifi: mt76: mt7996: clean up the DMA when the NPU RX queue
+ init fails
+
+mt7996_dma_init() returns an error of mt7996_npu_rx_queues_init() after
+mt76_init_queues() enabled the RX NAPIs, and the probe then frees the
+device. The RX NAPIs stay in the global NAPI hash inside the freed
+memory, and their threads, page pools and dummy netdevs leak.
+
+On this error, disable the RX NAPIs and clean up the DMA, as the stop of
+the hardware does. Set up the TX NAPI before the NPU RX queues, since
+mt76_dma_cleanup() needs it.
+
+Fixes: 377aa17d2aed ("wifi: mt76: mt7996: Add NPU offload support to MT7996 driver")
+Reviewed-by: Lorenzo Bianconi <lorenzo@kernel.org>
+Link: https://patch.msgid.link/20261129193131.3367661-4-nbd@nbd.name
+Signed-off-by: Felix Fietkau <nbd@nbd.name>
+
+diff --git a/mt7996/dma.c b/mt7996/dma.c
+index 4450d35..46d213c 100644
+--- a/mt7996/dma.c
++++ b/mt7996/dma.c
+@@ -945,14 +945,17 @@ int mt7996_dma_init(struct mt7996_dev *dev)
+ 	if (ret < 0)
+ 		return ret;
+ 
+-	ret = mt7996_npu_rx_queues_init(dev);
+-	if (ret)
+-		return ret;
+-
+ 	netif_napi_add_tx(dev->mt76.tx_napi_dev, &dev->mt76.tx_napi,
+ 			  mt7996_poll_tx);
+ 	napi_enable(&dev->mt76.tx_napi);
+ 
++	ret = mt7996_npu_rx_queues_init(dev);
++	if (ret) {
++		mt7996_dma_rx_napi_disable(dev);
++		mt7996_dma_cleanup(dev);
++		return ret;
++	}
++
+ 	mt7996_dma_enable(dev, false);
+ 
+ 	return 0;
+@@ -1072,6 +1075,16 @@ void mt7996_dma_reset(struct mt7996_dev *dev, bool force)
+ 	mt7996_dma_enable(dev, !force);
+ }
+ 
++void mt7996_dma_rx_napi_disable(struct mt7996_dev *dev)
++{
++	int i;
++
++	for (i = 0; i < ARRAY_SIZE(dev->mt76.napi); i++) {
++		if (dev->mt76.napi[i].dev)
++			napi_disable(&dev->mt76.napi[i]);
++	}
++}
++
+ void mt7996_dma_cleanup(struct mt7996_dev *dev)
+ {
+ 	mt7996_dma_disable(dev, true);
+diff --git a/mt7996/init.c b/mt7996/init.c
+index 175e7e8..9632ceb 100644
+--- a/mt7996/init.c
++++ b/mt7996/init.c
+@@ -1291,14 +1291,9 @@ int mt7996_global_wcid_init(struct mt7996_dev *dev)
+ 
+ static void mt7996_stop_hardware(struct mt7996_dev *dev)
+ {
+-	int i;
+-
+ 	cancel_work_sync(&dev->dump_work);
+ 	cancel_work_sync(&dev->reset_work);
+-	for (i = 0; i < ARRAY_SIZE(dev->mt76.napi); i++) {
+-		if (dev->mt76.napi[i].dev)
+-			napi_disable(&dev->mt76.napi[i]);
+-	}
++	mt7996_dma_rx_napi_disable(dev);
+ 	mt7996_mcu_exit(dev);
+ 	mt7996_tx_token_put(dev);
+ 	mt7996_dma_cleanup(dev);
+diff --git a/mt7996/mt7996.h b/mt7996/mt7996.h
+index 94555a6..b11143f 100644
+--- a/mt7996/mt7996.h
++++ b/mt7996/mt7996.h
+@@ -791,6 +791,7 @@ bool mt7996_eeprom_has_background_radar(struct mt7996_dev *dev);
+ int mt7996_dma_init(struct mt7996_dev *dev);
+ void mt7996_dma_reset(struct mt7996_dev *dev, bool force);
+ void mt7996_dma_prefetch(struct mt7996_dev *dev);
++void mt7996_dma_rx_napi_disable(struct mt7996_dev *dev);
+ void mt7996_dma_cleanup(struct mt7996_dev *dev);
+ void mt7996_dma_start(struct mt7996_dev *dev, bool reset, bool wed_reset);
+ int mt7996_init_tx_queues(struct mt7996_phy *phy, int idx,
+-- 
+2.43.0

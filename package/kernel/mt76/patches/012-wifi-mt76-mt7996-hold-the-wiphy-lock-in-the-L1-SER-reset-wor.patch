@@ -1,0 +1,44 @@
+From e246c9cd25eedebaeb1ac7e6bbdf947bb738d1f8 Mon Sep 17 00:00:00 2001
+From: Felix Fietkau <nbd@nbd.name>
+Date: Sun, 29 Nov 2026 20:31:11 +0100
+Subject: [PATCH] wifi: mt76: mt7996: hold the wiphy lock in the L1 SER reset
+ work
+
+Since the beacon restore after an L1 SER walks the links of each
+interface, it reads vif->link_conf. mt7996_mac_reset_work() holds only
+dev->mt76.mutex there, and ieee80211_iterate_active_interfaces() takes
+only iflist_mtx. An L1 SER with a beaconing interface thus gives a
+suspicious RCU usage report under CONFIG_PROVE_RCU.
+
+Hold the wiphy lock across the locked section of the L1 SER path. Take
+it before dev->mt76.mutex, as the mac80211 ops do; no caller flushes the
+mt76 workqueue under the wiphy lock. The full reset path reads no
+link_conf. An RCU read-side section cannot cover the walk, since the
+template upload waits for the answer of the firmware.
+
+Fixes: f30906c55a40 ("wifi: mt76: mt7996: disable beacons when going offchannel")
+Link: https://patch.msgid.link/20261129193131.3367661-1-nbd@nbd.name
+Signed-off-by: Felix Fietkau <nbd@nbd.name>
+
+diff --git a/mt7996/mac.c b/mt7996/mac.c
+index 6aa0767..c24e625 100644
+--- a/mt7996/mac.c
++++ b/mt7996/mac.c
+@@ -2730,6 +2730,7 @@ void mt7996_mac_reset_work(struct work_struct *work)
+ 		cancel_delayed_work_sync(&phy->mt76->mac_work);
+ 	}
+ 
++	wiphy_lock(hw->wiphy);
+ 	mutex_lock(&dev->mt76.mutex);
+ 
+ 	mt76_worker_disable(&dev->mt76.tx_worker);
+@@ -2829,6 +2830,7 @@ void mt7996_mac_reset_work(struct work_struct *work)
+ 	mt7996_update_beacons(dev, bcn_restored);
+ 
+ 	mutex_unlock(&dev->mt76.mutex);
++	wiphy_unlock(hw->wiphy);
+ 
+ 	mt7996_for_each_phy(dev, phy)
+ 		ieee80211_queue_delayed_work(hw, &phy->mt76->mac_work,
+-- 
+2.43.0
