@@ -31,7 +31,7 @@
 | 文件 | 来源 / 归属 | 解决的问题 |
 | :--- | :--- | :--- |
 | `package/kernel/mt76/patches/9996-wifi-mt76-mt7996-fix-twt-stats-and-rdd-oops.patch` | 社区修复重基至 `mt76 2026-11-27` | 修复读取 `/sys/kernel/debug/ieee80211/phy0/mt76/{twt_stats,rdd_monitor}` 时 `dev_get_drvdata(s->private)` 错误解引用导致的内核 Oops |
-| `package/kernel/mt76/patches/9997-wifi-mt76-add-npu-enable-param.patch` | 本分支原创 | 为 `mt76.ko` 新增内核模块参数 `npu_enable`（默认 `1`，纯 AP 通过 `/etc/modules.d/mt7996e` 设为 `0`），允许在不重编固件的前提下自由开关 Airoha NPU 无线卸载与直连 PCIe DMA |
+| `package/kernel/mt76/patches/9997-wifi-mt76-add-npu-enable-param.patch` | 本分支原创 | 为 `mt76.ko` 新增内核模块参数 `npu_enable`（默认 `1`，纯 AP 通过 `/etc/modules.d/mt7996e` 设为 `0`），允许在不重编固件的前提下自由开关 Airoha NPU 无线卸载与直连 PCIe DMA。实机验证表明：开启 `npu_enable=1` 时，上游内核补丁 `9990` 会在 RX 驱动层早于 `table bridge` 绑流绕过二层隔离，且绕开 `mac80211` AQL 后 5G PER 升至 `5.2%–12.2%` 导致长 RTT 外网倒退，因此纯 AP 默认保持 `0`（详见 [docs/wifi7-tuning-guide.md](wifi7-tuning-guide.md)） |
 | `package/kernel/mt76/patches/126-mt76-npu-fix-rx-refill-ownership.patch` | 重基适配 `10be1829` | 修正 NPU RX 队列重填归属权 |
 | `package/kernel/mt76/patches/127-wifi-mt76-mt7996-reg_lock-irqsave-prevent-AP-panic.patch` | Shayne Chen (MediaTek) | 将 `dev->reg_lock` 改为 `spin_lock_irqsave/irqrestore`，防止硬中断重入寄存器重映射窗口触发 Asynchronous SError AP Panic |
 | `package/kernel/mt76/patches/128-wifi-mt76-mt7996-npu-reset-and-ser-recovery.patch` | 重基适配 `10be1829` | 全芯片复位与 L1 SER 恢复后正确重启 NPU |
@@ -47,6 +47,6 @@
 ## 四、板级脚本与纯 AP 工程加固
 
 - `package/network/config/airoha-an7581-mt7996-board/files/etc/uci-defaults/03_wireless`：升级保留配置时检测到 `wireless.radio0` 已存在即直接退出，防止覆写用户信道与射频开关。
-- `files/usr/libexec/ap-irq-rps.sh` + `files/etc/hotplug.d/iface/95-ap-irq-rps` + `files/etc/rc.local`：隔离 `mt7996e`（CPU0）与 `airoha_eth.0`（CPU2）/ `airoha_eth.4`（CPU1）硬中断并配置 `wan/lan2/cpu` 四核 RPS。
+- `files/usr/libexec/ap-irq-rps.sh` + `files/etc/hotplug.d/iface/95-ap-irq-rps` + `files/etc/rc.local`：四核无锁流水线——`CPU0` 承载 `mt7996e` MSI + `napi/phy0*`，`CPU1` 专责 `wan/lan2/cpu` 单消费者 RPS（`rps_cpus=2`），`CPU2` 承载 `airoha_eth.0`（QDMA0）+ `airoha_eth.4`（QDMA1 / 10G `wan`）硬中断与 `napi/qdma*`，`CPU3` 独占 `mt76-tx phy0`（`SCHED_FIFO`），消除多核自旋锁竞争、10G `wan` 口撞核与 `RT throttling`。
 - `files/etc/uci-defaults/98-pure-ap-network` & `99-pure-ap-services`：首次刷机自动配好 4 口全桥接 DHCP 管理口，保留配置升级不覆写；缺主题自动回退 `/luci-static/bootstrap`。
 - 移除 `99-kernel-oops-debug.conf`（防止覆盖 `kernel.panic=3`）与 `pon-link-watchdog`（XR1710G 无 PON 硬件）。

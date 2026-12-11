@@ -84,3 +84,62 @@ wifi reload
    wifi down && /etc/init.d/wpad restart && wifi up
    ```
    或直接整机 `reboot`。
+
+---
+
+## 四、四核无锁转发流水线（`ap-irq-rps.sh`）与 10G `wan` 口防撞核实测
+
+在千兆及以上宽带或 2.5G/10G 内网满载场景下，Airoha AN7581 四核 Cortex-A53 在纯软桥接（`mt76.npu_enable=0`）下的主要瓶颈不在无线空口，而在 **多核 RPS 自旋锁竞争、线程迁移撞核与 `SCHED_FIFO` 实时限流**。
+
+### 1. 为什么旧版全核 RPS（`rps_cpus=f`）会在 ~1 Gbps 处撞墙？
+- 旧版脚本将 `wan`/`lan2`/`cpu` 的 RPS 设为全核 `f`，且未对 `napi/phy0*`、`napi/qdma*`、`mt76-tx phy0` 绑核，高吞吐下多个线程在 `CPU1` 碰撞（`CPU1` 冲至 `92.9%` 并触发 `sched: RT throttling activated`，而 `CPU3` 仅 `3.3%` 空转）；
+- 此外，改用 **10G `wan` 口**上联后，以太网硬中断从 `airoha_eth.0`（QDMA0，IRQ 25）变为 **`airoha_eth.4`（QDMA1，IRQ 29）**，若沿用旧配置把 `ETH4_IRQ` 绑在 `CPU1`，会直接与 `wan` 单消费者 RPS 撞核（`CPU1` 飙升至 `91.4%`）。
+
+### 2. 四核无锁流水线最终分工（已内置于 `files/usr/libexec/ap-irq-rps.sh`）
+
+| CPU 核心 | 绑定掩码 | 专责转发阶段 | 设计目的 |
+| :---: | :---: | :--- | :--- |
+| **`CPU0`** | `0x1` | `mt7996e` PCIe MSI（硬件固定）+ `napi/phy0*` | 专责 Wi-Fi RX 与 TXFREE 回收，零以太网中断干扰 |
+| **`CPU1`** | `0x2` | `wan` / `lan2` / `cpu` 单消费者 RPS（`rps_cpus=2`, `rps_flow_cnt=0`） | 单核串行处理 `br-lan` 桥接转发与 `mac80211` 入队，消除多核 TXQ 自旋锁竞争与包乱序 |
+| **`CPU2`** | `0x4` | `airoha_eth.0`（QDMA0）+ **`airoha_eth.4`（QDMA1 / 10G `wan`）** + `napi/qdma*` | 无论上联插 `lan2` 还是 10G `wan` 口，以太网硬中断与 DMA 均独享 `CPU2` |
+| **`CPU3`** | `0x8` | `mt76-tx phy0`（`SCHED_FIFO` 实时发包线程） | 独占单核消除抢占，彻底根治 `sched: RT throttling activated` |
+
+### 3. 实机前后对比（同环境、零重启热切换实测）
+
+| 测试场景 | 优化前（全核 RPS） | **四核无锁流水线定版** | 实测提升与状态 |
+| :--- | :---: | :---: | :--- |
+| **Wi-Fi 7 2×2 160MHz 内网 4 流下行** | `1,010–1,036 Mbps` | **`1,404–1,432 Mbps`** | **`+40%`**（单流 `962 → 1,263–1,299 Mbps` / `+35%`；4 流上行 `1,337 Mbps`） |
+| **Wi-Fi 7 2×2 160MHz 本地千兆+宽带直连** | `894 Mbps`（跨区） | **`1,344.44 Mbps / 3 ms`**（跨区 `1,181–1,193 Mbps`） | 重传率 **`0.51%`**、`mac80211 aqm` **`0` 丢包 / `0` overlimit**、双温区 **`50.1 / 51.0 °C`**、风扇 `885 RPM` |
+| **Wi-Fi 6 2×2 160MHz 内网 4 流下行** | `828 Mbps` | **`1,150–1,162 Mbps`** | **`+39%`** |
+| **1.25 Gbps 满载时 AP 四核占用** | `CPU1 92.9%` / `CPU3 3.3%` | **`49–59% / 69–74% / 69–74% / 48–51%`** | 四核高度均衡，**`0` `RT throttling`** |
+
+> 当前纯软桥接模式在四核流水线下的整机无线吞吐上限约 **`1.4–1.5 Gbps`**（超过 `1.41 Gbps` 时 `CPU1` 接近 `87%`），已可无压力吃满 1000M–1350M 级别宽带余量。
+
+---
+
+## 五、关于 `mt76.npu_enable=1` + `bridger` / Airoha PPE L2B 硬件卸载的实机验证结论（为何默认保持 `0`）
+
+不少玩家关心开启 Airoha 8 核 NPU + PPE L2B 硬件桥接卸载能否突破 `1.5 Gbps` 软转发上限。我们在真实 XR1710G 硬件上完成了完整源码审计与实机 A/B 压测（NPU 固件 `0.1111` + `bridger` + `npu_enable=1`），结论如下：
+
+1. **单改 `mt76.npu_enable=1` 无法开启 PPE L2B 桥接卸载**：
+   - 内核 `airoha_ppe.c`（`airoha_ppe_offload_setup` / `airoha_ppe_setup_tc_block_cb`）仅在 `bridger` 或 `kmod-nft-offload` 注册 TC block 回调时才会初始化 PPE L2B 硬件流表；
+   - 在未安装 `bridger` 的精简纯 AP 中，单开 `npu_enable=1` 仍保持 `ppe0_flow_cfg: 00000000`，反而会在 `mt76/dma.c` 软路径额外触发 `skb_linearize()` 拖慢性能。
+2. **完整开启 `npu_enable=1` + `bridger` 的实机结果与两项硬伤**：
+   - **优点**：AP 整机 CPU 占用可从 ~60% 骤降至 **`2.3%–2.9%`**，极低延迟内网 4 流峰值可达 **`1,553–1,563 Mbps`**（上行 `1,378 Mbps`）。
+   - **硬伤 ① — 二层桥接防火墙绕过（内核补丁 `9990`）**：上游 `6.18.66` 内核补丁 `9990-net-airoha-bind-WLAN-bound-flows-on-PPE-driver-L2-cache-miss.patch` 会在 **RX 驱动阶段（早于 `nftables` `table bridge` 钩子）** 对达到 30 pps 的无线桥接流直接查 FDB 写入硬件 PPE 绑流表；即使停用 `bridger`，非白名单终端的流量仍会穿透 `table bridge` 二层隔离规则。
+   - **硬伤 ② — 绕开 AQL 队列整形导致 5 GHz PER 暴涨、外网吞吐大幅倒退**：硬件 PPE+NPU 路径绕过 Linux `mac80211` 的 AQL/FQ-CoDel 整形后，5 GHz TX PER 从 `~1.2%` 飙升至 **`5.2%–12.2%`**；在带一定 RTT 的外网多流下载中触发 TCP 频繁降窗，Wi-Fi 7 外网从 `1,180+ Mbps` 退至 `979 Mbps`，Wi-Fi 6 外网更直接崩至 `281 Mbps`（回滚 `npu_enable=0` 后立刻恢复 2.8× 以上）。
+
+> **工程结论**：在 1000M–1350M 宽带场景下，**`mt76.npu_enable=0` + 四核无锁流水线** 是吞吐、低 PER（`0.5%–1.2%`）、低延迟与二层安全隔离的综合最优解。若未来针对 2000M+ 宽带重新探索 NPU+PPE 桥接卸载，必须先解决：① 移除/门控内核补丁 `9990` 的 RX 自动绑流以保证二层策略不被绕过；② 定位并修复 NPU 旁路路径下的 5 GHz 高 PER 问题。
+
+---
+
+## 六、5GHz 信道与无线测速常见误区说明
+
+1. **为什么不要把 5GHz 主信道从 `ch 36` 挪到 DFS `ch 52–64`？**
+   - 即使 `ch 36–48` 附近邻居较多，**也不建议**为了避开邻网主信道而把主信道改设为 `ch 52 / 56 / 60 / 64`（DFS 雷达信道）：主信道落在 DFS 段会导致每次重启/重载必须静默等待 60 秒 CAC、偶发雷达误报时全屋 5G 瞬间掉线切换、部分终端因被动扫描导致重连变慢；
+   - 保持主信道在非 DFS 的 `ch 36` + `chanlist='36-64'` + `background_radar='1'`，既能无缝跑满 `160 MHz`（实测 `1,344 Mbps / 0.51% 重传`），即便偶遇雷达也只会平滑降宽至 `80 MHz` 而不断线。
+2. **不要强行收紧大 A-MSDU 或盲目拉大 `fq_limit`**：
+   - `mt7996e` 在软桥接模式下依赖 7-MSDU A-MSDU 聚合降低 PPS 才能稳撑 `1.34–1.43 Gbps`，盲目关闭/收紧会成倍抬高 CPU 占用并拖慢 Wi-Fi 7 主力终端；`mac80211` 默认 `fq_limit=8192` 已足够充裕，继续拉大只会增加 Bufferbloat。
+3. **区分终端自身物理上限**：
+   - 仅支持 **80 MHz 2×2 Wi-Fi 6** 的终端协商速率上限为 **`1200.9 Mbps`**，扣除空口开销后实测极限为 **`780–860 Mbps`**，并非 AP 瓶颈；
+   - 支持 **160 MHz 2×2 Wi-Fi 6 / Wi-Fi 7**（协商 `2401.9–2882.3 Mbps`）的终端，在信号 `-35 ~ -52 dBm`、低干扰位置即可稳破千兆并触及 `1.3–1.4+ Gbps`。

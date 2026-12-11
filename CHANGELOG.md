@@ -2,6 +2,30 @@
 
 All notable changes to the **XR1710G Pure AP** branch are documented here.
 
+## v6.18.66-ap-r3 (2026-12-11) — 4-Core Lock-Free Pipeline (+40% Throughput), 10G WAN IRQ Isolation & NPU/PPE Field Findings
+
+### 4-Core Lock-Free Forwarding Pipeline (`files/usr/libexec/ap-irq-rps.sh`)
+- Replaced 4-core broadcast RPS (`rps_cpus=f`) with a dedicated 4-stage lock-free CPU pipeline eliminating multi-core TXQ spinlock contention, packet reordering, and `CPU1` saturation (`92.9%` / `sched: RT throttling activated`) under gigabit+ Wi-Fi 7 load:
+  - **`CPU0 (0x1)`**: `mt7996e` PCIe MSI hard-IRQ + `napi/phy0*` Wi-Fi RX/TXFREE kthreads.
+  - **`CPU1 (0x2)`**: `wan`/`lan2`/`cpu` single-consumer RPS (`rps_cpus=2`, `rps_flow_cnt=0`) for `br-lan` bridge forwarding and `mac80211` TX enqueue.
+  - **`CPU2 (0x4)`**: Both `airoha_eth.0` (QDMA0, `lan2`) **and `airoha_eth.4` (QDMA1, 10G `wan`)** hard-IRQs + `napi/qdma*` Ethernet DMA kthreads — fixes a 10G `wan`-port collision where `airoha_eth.4` previously competed with `CPU1` RPS (`91.4%` CPU1 load).
+  - **`CPU3 (0x8)`**: Dedicated core for `mt76-tx phy0` (`SCHED_FIFO` real-time wireless TX worker).
+- Updated `files/usr/libexec/ap-health-check.sh` to report live 4-core pipeline RPS masks and `mt76-tx` CPU affinity, and extended Gate 3 in `scripts/pure-ap/verify-gates.sh` to verify `airoha_eth.4` and `mt76-tx` pinning.
+
+### Measured Hardware Benchmarks (Zero Kernel/mac80211 ABI Change)
+- **Wi-Fi 7 2×2 160 MHz (`EHT-MCS 11`, `2401.9 Mbps` PHY)**:
+  - LAN 4-stream downlink: **`1,010–1,036 Mbps → 1,404–1,432 Mbps` (`+40%`)**; single-stream downlink: **`961.6 → 1,263–1,299 Mbps` (`+31–35%`)**; 4-stream uplink: **`1,337 Mbps`**.
+  - 1000 Mbps+ FTTH WAN (local ISP low-RTT test): **`1,344.44 Mbps` down / `3 ms` ping**, **`0.51%` TX retries**, **`0` `mac80211` AQM drops/overlimits**, **`0` `RT throttling`**, dual thermal zones `50.1 / 51.0 °C`, fan `885 RPM`.
+  - Cross-region multi-stream WAN: **`894 Mbps → 1,181–1,193 Mbps` (`+33%`)**, matching the 2.5G wired baseline; balanced 4-core AP load (`49–59% / 69–74% / 69–74% / 48–51%`).
+- **Wi-Fi 6 2×2 160 MHz (`HE-MCS 11`, `2401.9 Mbps` PHY)**:
+  - LAN 4-stream downlink: **`828 Mbps → 1,150–1,162 Mbps` (`+39%`)**.
+
+### Field Verification Findings: Why `mt76.npu_enable=0` Remains Default in Pure AP Mode
+- Evaluated full Airoha 8-core NPU + PPE L2B hardware bridge offload (`mt76.npu_enable=1` + `bridger`, NPU fw `0.1111`) on real XR1710G hardware and documented two verified blockers in `docs/wifi7-tuning-guide.md` and `docs/patches-explained.md`:
+  1. **L2 bridge `nftables` bypass (`9990` kernel patch)**: Upstream `9990-net-airoha-bind-WLAN-bound-flows-on-PPE-driver-L2-cache-miss.patch` binds 30 pps+ bridged WLAN flows in the RX driver stage *before* `table bridge` netfilter hooks, bypassing L2 MAC-isolation / bridge firewall policies even when `bridger` is stopped.
+  2. **Long-RTT WAN regression & 5 GHz TX PER spike**: While NPU+PPE drops AP CPU to `2.3%–2.9%` (peaking at `1,563 Mbps` on ultra-low-RTT LAN), bypassing Linux `mac80211` AQL/FQ-CoDel pacing raises 5 GHz TX PER from `~1.2%` to **`5.2%–12.2%`**, degrading multi-stream WAN throughput sharply (`979 Mbps` on Wi-Fi 7, collapsing to `281 Mbps` on Wi-Fi 6 vs `790–935 Mbps` in software pipeline mode).
+- Also documented why single-switch `mt76.npu_enable=1` without `bridger`/`tc` cannot initialize PPE L2B (`ppe0_flow_cfg: 00000000`) and adds `skb_linearize()` overhead, and why keeping primary 5 GHz on non-DFS `ch 36` + `background_radar=1` outperforms moving primary to DFS `ch 52–64`.
+
 ## v6.18.66-ap-r2 (2026-12-10) — Upstream `mt76`/`mt7996` 27-Patch Stability & Security Update
 
 ### Upstream `openwrt/mt76` Sync (`PKG_RELEASE 14 -> 15`, Zero Kernel/mac80211 ABI Change)
