@@ -49,7 +49,7 @@
 1. **故障彻底解耦，无线与主路由互不拖垮**：路由、DNS、透明代理、广告拦截与无线射频各司其职；升级或重启主路由不断内网二层，调整 AP 无线参数或刷机不拖垮有线主机与全屋直连。
 2. **零 DHCP / NAT / 防火墙冲突，四口盲插即用**：已彻底移除 `firewall4`、`dnsmasq-full`、`odhcpd`、`ppp/pppoe`、`sqm` 与无关 PON 守护进程，内置 `ip_forward=0`、`bridge-nf-call-*=0` 与 `multicast_snooping=0`——**绝不会与主路由抢 DHCP，也绝不干扰 AirPlay / HomeKit / mDNS / 局域网投屏**；背面 4 个网口（双 10G USXGMII + 双 1G）全桥接进 `br-lan`，任意口接主路由/交换机即通，默认 DHCP 自动获取管理 IP。
 3. **152 包极简底包，1.68 GB 超大可用内存**：实机满载 16 台以上无线终端连续运行，可用内存长期稳定在 **~1.68 GB / 1.85 GB**（Slab 仅 ~45 MB），`/overlay` 仅占用 **64 KB**，从根源消灭内存泄漏与 OOM 死机。
-4. **CPU 与硬中断 100% 献给高速无线 + 10G 有线转发**：通过专属 `ap-irq-rps.sh` 将 `mt7996e` 硬中断独享在 CPU0，以太网 QDMA 硬中断分流至 CPU2/CPU1，并开启四核 RPS，彻底消除多流高速转发时的 `sched: RT throttling activated`，跑满无线时整机 CPU 占用不到 20%。
+4. **四核无锁转发流水线，无线实测稳跑 1.3–1.4+ Gbps**：升级后的 `ap-irq-rps.sh` 将 Wi-Fi RX（`CPU0`）、单消费者网桥 RPS（`CPU1`）、以太网双口 QDMA 硬中断（`CPU2`，同时覆盖 10G `wan` 与 2.5G `lan2`）及 `mt76-tx` 实时发包（`CPU3`）完全解耦，Wi-Fi 7 内网吞吐提升 **+40%（`1,404–1,432 Mbps`）**、千兆+宽带外网实测 **`1,344 Mbps / 3 ms`**（重传 `0.51%`、零 `RT throttling`）。
 5. **更低功耗、更低温升、更静音**：去掉冗余后台进程和无关服务，待机及日常负载下 CPU 双温区稳定在 **51–54°C**，5G 射频 **~45°C**，配合 `quiet` 静音曲线风扇长期维持在 **930–940 RPM**（几乎听不到声音）。
 6. **最小暴露面与 35 秒自愈兜底**：整机仅开放管理口 SSH（`dropbear`）与 LuCI（`uhttpd`）；移除 `99-kernel-oops-debug.conf`，固化 `kernel.panic=3` 与 `kernel.panic_on_oops=1`，即使偶发异常也能 3 秒自动复位、约 35 秒无感恢复上线。
 
@@ -62,7 +62,7 @@
 | **内核 / 无线栈** | Linux 6.18.60（上游基线 `475b6b67`） | **Linux 6.18.66 + mac80211 7.2 + mt76 2026-11-27 + hostapd 2026-08-07** |
 | **5G `POLL_STA` 探活** | 上游单 wiphy 多射频 `drv->ctx` 缺陷（5G 静默丢包 `0/5`） | **双频 `10/10` 亚毫秒命中 `AP-STA-POLL-OK`** |
 | **CPU 双温区监控** | 缺少 `cpu-die-thermal`（升级 6.18 thermal 驱动易 probe `-2`） | **`cpu-thermal` + `cpu-die-thermal` 双温区完整可读** |
-| **高吞吐中断调度** | `airoha_eth.0` 与 `mt7996e` 同落 CPU0，易触发 `RT throttling` | **CPU0/CPU1/CPU2 硬中断物理隔离 + 4 核 RPS，零限流** |
+| **高吞吐转发流水线** | `airoha_eth.0` 与 `mt7996e` 同落 CPU0，易触发 `RT throttling` | **四核无锁流水线（`CPU0–3` 专核绑核 + 10G `wan` 防撞核，内网 1.43G / 外网 1.34G，零限流）** |
 | **刷机防变砖保护** | 无内置 OOT `.ko` ABI 校验 | **8 项离线防变砖门禁（含 ARM64 `objdump` `net_device` 偏移对齐检查）** |
 
 > **如果你确实需要全功能路由版，但又想要我们所有的底层稳定性和 Wi-Fi 7 修复**：无需放弃本仓库！直接翻到下方 **[第五节：AI 一键改造完整路由版提示词](#五想变成完整路由版或自定义功能直接复制给-ai-的提示词)**，把提示词复制给 AI，几分钟即可在保留全部底层修复的基础上切换回完整路由版。
@@ -90,9 +90,9 @@
 | **1** | **5G 端 `POLL_STA` 休眠探活静默丢包（`0/5`）** | 上游 `hostapd` 在 Wi-Fi 7 单 wiphy 多射频（`CONFIG_IEEE80211BE` + `can_share_drv()`）下，将 `NL80211_CMD_PROBE_CLIENT` / `STA_OPMODE_CHANGED` / `CONN_FAILED` 错误分发到恒指 2.4G 的 `drv->ctx`。新增补丁 `hostapd/patches/998` & `999`，精准按 `bss->ctx` 分发事件并约束 `wiphy_idx` 回退 | 5G 与 2.4G 双频 `POLL_STA` 实测 **`10/10` 亚毫秒返回 `AP-STA-POLL-OK`**，多终端长稳连接零异常断链 |
 | **2** | **升级 6.18 后 `airoha-thermal` probe 失败 `-2` / 缺芯片结温** | 同步上游 `6.18` regmap 多温区热驱动补丁（`260-*` / `262-*` / `402-09-*`），并修复 `target/linux/airoha/dts/an7581.dtsi` 补齐 `#thermal-sensor-cells = <1>` 与 `cpu_die_thermal` 节点 | 双温区 `cpu-thermal` 与 `cpu-die-thermal` 完整上线（日常 `51–54°C`），与风扇静音曲线无缝协同 |
 | **3** | **5G 高功率发射反而暴跌至 ~284 Mbps（EHT-MCS 1–2）** | 实机梯度扫描定位 XR1710G 5G 在 `auto (30 dBm)` / `23 dBm` 下进入 PA 非线性饱和区（TX PER 飙至 4.8%–28%）；形成实测调优基线并在文档固化甜点功率 **`19 dBm`** | 5G 下行速率提升 **+2.6×**，TX PER 降至 **~0.9%–1.7%**，Wi-Fi 7 2×2 160MHz 终端稳定握手 **`2401.9 Mbps`（EHT-MCS 11）** 与 **`2882.3 Mbps`（EHT-MCS 13 / 4096-QAM）**，实网转发超 100 GB 零网卡丢包 |
-| **4** | **高吞吐压测触发 `sched: RT throttling activated`** | `airoha_eth.0`（QDMA0）与 `mt7996e` PCIe MSI 同抢 CPU0。新增 `ap-irq-rps.sh` + 热插拔/开机钩子，将 `airoha_eth.0 → CPU2`、`airoha_eth.4 → CPU1`，让 `mt7996e` 独享 CPU0 并开启 `wan/lan2/cpu` 四核 RPS | 高负载下行期间以太网中断 **100% 落入 CPU2**，CPU0 零争抢，连续运行零再现 `RT throttling` |
+| **4** | **多核 RPS 撞核与 10G `wan` 口中断竞争（吞吐卡 ~1G + `RT throttling`）** | 全核 RPS（`rps_cpus=f`）+ 未绑核 `mt76-tx`/`napi` 线程 + 10G `wan`（`airoha_eth.4`）与 `CPU1` 碰撞导致 `CPU1` 飙至 `92%+` 并触发 `RT throttling`。将 `ap-irq-rps.sh` 升级为 **四核无锁流水线**（`CPU0` Wi-Fi IRQ/NAPI、`CPU1` 单消费者 RPS、`CPU2` `ETH0+ETH4`+QDMA、`CPU3` 独占 `mt76-tx`） | Wi-Fi 7 内网 **`1,010 → 1,432 Mbps`（+40%）**、宽带外网 **`1,344 Mbps / 3 ms`**（重传 `0.51%`、AQM 零丢包）、Wi-Fi 6 内网 **`828 → 1,162 Mbps`（+39%）**，四核负载均衡且 **0 `RT throttling`** |
 | **5** | **读取 `twt_stats` / `rdd_monitor` 触发内核 Oops** | 新增 `mt76/patches/9996`，修正 `debugfs.c` 中错误使用 `dev_get_drvdata(s->private)` 导致的空指针/错误指针解引用 | 随时只读检查 `twt_stats`、`rdd_monitor`、`hw-queues` 零异常、零 Oops |
-| **6** | **无法不重编动态开关 Airoha NPU 无线卸载** | 新增 `mt76/patches/9997` 暴露内核模块参数 `mt76.npu_enable`（纯 AP 默认经 `/etc/modules.d/mt7996e` 设为 `0` 走直连 PCIe DMA，规避 NPU offload 边界抖动，也可 1 行配置切回 `1`） | 无需重编固件即可自由 A/B 切换 NPU 卸载；连续运行 `SER_STATUS = 0x0`、`SYS_RESET_COUNT: WM 0, WA 0` |
+| **6** | **无法不重编动态开关 Airoha NPU 无线卸载** | 新增 `mt76/patches/9997` 暴露 `mt76.npu_enable`（默认 `0`）。实机搭配 `bridger + npu_enable=1` 验证发现：内核补丁 `9990` 会早于 `table bridge` 绑流绕过二层隔离，且绕开 AQL 后 5G PER 飙升至 `5.2%–12.2%` 拖垮外网速度（详见调优指南） | 无需重编即可 A/B 切换；默认 `0` 实测 `SER_STATUS = 0x0`、`WM 0 / WA 0`、低 PER `~0.5%–1.2%` |
 | **7** | **PCIe 关停原子态睡眠 & `reg_lock` 竞态 Panic & 软重启残留 DMA** | 整合 `clk-en7523` 补丁 `915`（去原子上下文 `usleep_range`）、`mt76` 补丁 `126/127/128/133/134`（`reg_lock` irqsave、NPU RX refill、SER 恢复、重启前静默 DMA、5 秒 MIB 超时）及 `mac80211` `999`（拦截非法 EHT GI） | 反复冷热重启约 **35 秒干净恢复**，彻底消除 SError Panic 与重启挂死 |
 | **8** | **PPE `flow_stats` 假零误导排障** | 整合 `target/linux/airoha/patches-6.18/9999-15`，当 EN7581 MT7996 固件不支持 `PPE_FUNC_SET_WAIT_FLOW_STATS_SETUP` 时明确输出 `flow_stats: unsupported by firmware (n/a)` | 排障信息真实可信，不再把未实现计数器误判为“未加速的 0” |
 | **9** | **刷机覆盖无线配置 & 换主题后 LuCI 白屏** | 修复 `03_wireless` 在保留配置升级时误覆写 `radio0.channel` / `radio2.disabled`；新增 `99-pure-ap-services` 在缺失第三方主题时自动回退 `/luci-static/bootstrap` 并保活 `wpad` / `fan` | 跨版本保留配置升级零丢参数，LuCI 100% 正常打开 |
@@ -179,7 +179,7 @@ SSH 登录 AP 后直接执行内置只读巡检脚本：
      * 移除或禁用仅适用于纯 AP 的 `files/etc/uci-defaults/98-pure-ap-network`（恢复默认 `wan` 口独立拨号/DHCP、`lan2/lan3/lan4` 桥接 `br-lan` 且静态 IP `192.168.1.1`）；
      * 修改 `files/etc/sysctl.conf`，删除 `net.ipv4.ip_forward=0` 与 `net.ipv6.conf.*.forwarding=0`（保留 `kernel.panic=3` 与 `kernel.panic_on_oops=1`）；
      * 检查 `files/etc/hotplug.d/net/99-ppe-reload`，确保在 `firewall4` 启用时恢复正常的 PPE 重载行为；
-     * 保留 `files/usr/libexec/ap-irq-rps.sh` 的 CPU2/CPU1 以太网硬中断分流（对主路由同样有性能收益），按需决定 `/etc/modules.d/mt7996e` 中 `mt76 npu_enable` 设为 `0`（稳态优先）还是 `1`（开启 NPU 卸载）。
+     * 保留 `files/usr/libexec/ap-irq-rps.sh` 的四核无锁转发流水线（对主路由同样有性能收益），按需决定 `/etc/modules.d/mt7996e` 中 `mt76 npu_enable` 设为 `0`（稳态优先）还是 `1`（开启 NPU 卸载）。
 
 3. 同步更新验证门禁与 GitHub Actions：
    - 复制或扩展 `scripts/pure-ap/verify-gates.sh`，放宽 Gate 2/3 中针对“禁止 firewall4/dnsmasq 及 ip_forward=0”的纯 AP 专属检查，但**严格保留 Gate 1、4、5、6、7（ARM64 objdump net_device ABI 校验）、8（vermagic 与 npu_enable 校验）**；
@@ -215,7 +215,7 @@ SSH 登录 AP 后直接执行内置只读巡检脚本：
 | **增删内置软件包 / 主题** | `1710-pure-ap.config` | 75 行精简种子配置，增删 `CONFIG_PACKAGE_*` 即可 |
 | **首次开机四口桥接 / 管理 IP** | `files/etc/uci-defaults/98-pure-ap-network` | 默认 4 口桥接 `br-lan` + DHCP 客户端；已有自定义配置升级时自动跳过 |
 | **开机服务守护与主题兜底** | `files/etc/uci-defaults/99-pure-ap-services` | 禁 `packet_steering`/`airoha_fan`，保活 `wpad`/`fan`，缺主题自动回退 `bootstrap` |
-| **CPU 硬中断分流与 RPS** | `files/usr/libexec/ap-irq-rps.sh` | CPU0 专供 `mt7996e`，CPU2/CPU1 分担以太网 QDMA，全核 RPS |
+| **四核无锁转发流水线** | `files/usr/libexec/ap-irq-rps.sh` | CPU0 `mt7996e`+`napi/phy0`，CPU1 单消费者 RPS，CPU2 `ETH0+ETH4`+`napi/qdma`，CPU3 `mt76-tx` |
 | **NPU 卸载与空间复用开关** | `files/etc/modules.d/mt7996e` | `mt76 npu_enable=0` 与 `mt7996e sr_scene_detect=0`（支持刷后机内直接改） |
 | **内核自愈与纯桥接参数** | `files/etc/sysctl.conf` & `files/etc/sysctl.d/99-ap-bridge.conf` | `kernel.panic=3`、`panic_on_oops=1`、`ip_forward=0`、`bridge-nf-call-*=0` |
 | **升级保留文件白名单** | `files/etc/sysupgrade.conf` | 确保重刷时自动保留 `wireless`、`ap-irq-rps.sh` 等关键配置 |
@@ -248,7 +248,7 @@ bash scripts/pure-ap/build-local.sh
 每次本地编译（`build-local.sh`）与 GitHub Actions 云编译都会自动执行 [scripts/pure-ap/verify-gates.sh](scripts/pure-ap/verify-gates.sh)：
 1. **Gate 1**：校验 `sysupgrade.itb` 存在且体积处于安全区间（10–64 MiB）；
 2. **Gate 2**：校验 `.manifest` 包清单无 `firewall4`/`dnsmasq`/`odhcpd`/`ppp`/PON 冗余包，核心 Wi-Fi 7 与 LuCI 齐全；
-3. **Gate 3**：校验 rootfs 已写入 `kernel.panic=3`、`ip_forward=0`、CPU2 `ap-irq-rps.sh`、`98-pure-ap-network`、`99-pure-ap-services`，且彻底清除 `99-kernel-oops-debug.conf` 与 `pon-link-watchdog`；
+3. **Gate 3**：校验 rootfs 已写入 `kernel.panic=3`、`ip_forward=0`、四核流水线 `ap-irq-rps.sh`（`ETH0`/`ETH4`→CPU2、`mt76-tx`→CPU3）、`98-pure-ap-network`、`99-pure-ap-services`，且彻底清除 `99-kernel-oops-debug.conf` 与 `pon-link-watchdog`；
 4. **Gate 4**：校验 `03_wireless` 包含防覆写保护逻辑；
 5. **Gate 5**：校验编译产出的 `an7581-xr1710g.dtb` 已包含 `cpu-die-thermal` 双温区；
 6. **Gate 6**：校验 `hostapd` `998`/`999` 补丁已实际编入活跃 `wpad` 源码；
