@@ -33,6 +33,11 @@ done
 ETH0_IRQ=$(awk -F: '/airoha_eth\.0$/{gsub(/ /,"",$1); print $1}' /proc/interrupts)
 ETH4_IRQ=$(awk -F: '/airoha_eth\.4$/{gsub(/ /,"",$1); print $1}' /proc/interrupts)
 echo "  IRQ affinity: airoha_eth.0(${ETH0_IRQ:-?})=$(cat /proc/irq/${ETH0_IRQ:-0}/smp_affinity 2>/dev/null || echo n/a) airoha_eth.4(${ETH4_IRQ:-?})=$(cat /proc/irq/${ETH4_IRQ:-0}/smp_affinity 2>/dev/null || echo n/a)"
+RPS_WAN=$(cat /sys/class/net/wan/queues/rx-0/rps_cpus 2>/dev/null || echo n/a)
+RPS_LAN2=$(cat /sys/class/net/lan2/queues/rx-0/rps_cpus 2>/dev/null || echo n/a)
+TX_PID=$(awk '/mt76-tx/{print FILENAME}' /proc/[0-9]*/comm 2>/dev/null | head -n 1 | cut -d/ -f3)
+TX_CPU=$([ -n "$TX_PID" ] && awk '/Cpus_allowed_list/{print $2}' "/proc/$TX_PID/status" 2>/dev/null || echo n/a)
+echo "  4-Core Pipeline: rps_cpus(wan/lan2)=${RPS_WAN}/${RPS_LAN2} mt76-tx(cpu)=${TX_CPU}"
 echo "  mt76.npu_enable=$(cat /sys/module/mt76/parameters/npu_enable 2>/dev/null || echo n/a) sr_scene_detect=$(cat /sys/module/mt7996e/parameters/sr_scene_detect 2>/dev/null || echo n/a)"
 
 echo "--- Wi-Fi Queues, SER & Stations ---"
