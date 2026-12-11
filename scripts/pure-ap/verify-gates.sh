@@ -57,6 +57,8 @@ if [[ -d "$ROOTFS" ]]; then
   grep -q '^kernel\.panic=3$' "$ROOTFS/etc/sysctl.conf" 2>/dev/null || { echo "  missing kernel.panic=3" >&2; G3_ERR=1; }
   grep -q '^net\.ipv4\.ip_forward=0$' "$ROOTFS/etc/sysctl.conf" 2>/dev/null || { echo "  missing ip_forward=0" >&2; G3_ERR=1; }
   grep -q 'airoha_eth\\\.0' "$ROOTFS/usr/libexec/ap-irq-rps.sh" 2>/dev/null || { echo "  ap-irq-rps.sh missing CPU2 eth0 offload" >&2; G3_ERR=1; }
+  grep -q 'airoha_eth\\\.4' "$ROOTFS/usr/libexec/ap-irq-rps.sh" 2>/dev/null || { echo "  ap-irq-rps.sh missing CPU2 eth4 (10G wan) offload" >&2; G3_ERR=1; }
+  grep -q 'mt76-tx\*' "$ROOTFS/usr/libexec/ap-irq-rps.sh" 2>/dev/null || { echo "  ap-irq-rps.sh missing CPU3 mt76-tx pinning" >&2; G3_ERR=1; }
   [[ -x "$ROOTFS/etc/uci-defaults/98-pure-ap-network" ]] || { echo "  missing executable 98-pure-ap-network" >&2; G3_ERR=1; }
   [[ -x "$ROOTFS/etc/uci-defaults/99-pure-ap-services" ]] || { echo "  missing executable 99-pure-ap-services" >&2; G3_ERR=1; }
   if [[ "$G3_ERR" -eq 0 ]]; then
