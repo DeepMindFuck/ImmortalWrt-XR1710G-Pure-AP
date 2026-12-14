@@ -2,6 +2,29 @@
 
 All notable changes to the **XR1710G Pure AP** branch are documented here.
 
+## v6.18.66-ap-r4 (2026-12-14) — Airoha QDMA RX `page_pool` Starvation Fix, 64-Bit `Tx PER` Overflow Fix & BusyBox `renice`
+
+### Kernel & `mt76`/`mt7996` Root-Cause Fixes
+- **Airoha Ethernet QDMA RX `page_pool` sizing (`9999-16-net-airoha-size-qdma-rx-page-pool-to-ring.patch`)**:
+  - `airoha_qdma_init_rx_queue()` previously hardcoded `pp_params.pool_size = 256` even for RX Queue 0 (`RX_DSCP_NUM(0) = 1024`), causing `QDMA RX ring out of host descriptors` starvation during multi-TB sustained 2.5G-to-Wi-Fi-7 bursts.
+  - Changed `.pool_size = max_t(unsigned int, 256, ndesc)` so Queue 0 allocates a full `1024`-entry `page_pool` (4× increase) while keeping `256` for smaller rings.
+- **MT7996 debugfs 32-bit `Tx PER` & `AMSDU %` overflow fix (`9998-wifi-mt76-mt7996-fix-u32-overflow-in-tx-stats-per.patch`)**:
+  - Replaced 32-bit `success * 100 / attempts` and `mib->tx_amsdu[i] * 100 / mib->tx_amsdu_cnt` with 64-bit `div_u64((u64)... * 100, ...)` in `mt7996/debugfs.c`, preventing bogus `Tx PER: 98%` wraparound once counters exceed `42.9M` MPDUs.
+- **3 clean non-MLO `openwrt/mt76` upstream fixes (`PKG_RELEASE` bumped `15 -> 16`)**:
+  - `044` (`e267055`) + `045` (`245f890`): move RX channel frequency decode to `mt76_connac` and report the actual RX channel for `mt7996` frames.
+  - `046` (`3a31dd8`): create `led_active_low` debugfs entry on the primary phy only.
+  - *(Intentionally skipped MLO-dependent `link_sta_statistics` / `NL80211_EXT_FEATURE_CSA_BEACON_UPDATE` pending commits to preserve 100% compatibility with the stable Linux 6.18.66 + mac80211 7.2-r20 base.)*
+
+### Runtime Hardening, BusyBox `renice` & Upgrade Hygiene
+- **BusyBox `renice` (`1710-pure-ap.config`, 0 extra packages)**: Enabled `CONFIG_BUSYBOX_CONFIG_RENICE=y` so `ap-irq-rps.sh` boosts `napi/qdma*` threads on `CPU2` alongside the enlarged QDMA `page_pool`.
+- **Kernel memory & netdev backlog tuning (`files/etc/sysctl.conf`)**: Added `vm.min_free_kbytes=49152`, `net.core.netdev_budget=600`, and `net.core.netdev_max_backlog=4096` to cushion 2.5G→5G bursts.
+- **Observability & defaults**:
+  - Extended `files/usr/libexec/ap-health-check.sh` to report `l1_ser`, `qdma_starve`, and `SER_PLE_ERR` counters directly.
+  - Updated `files/etc/uci-defaults/99-pure-ap-services` to default `log_size=1024` KiB (multi-day Wi-Fi history) and `fan.settings.curve_preset=balanced` (`40 °C` ramp) when unset.
+  - Removed `ap-irq-rps.sh` from `files/etc/sysupgrade.conf` so future `sysupgrade` upgrades cleanly adopt updated ROM scripts instead of preserving stale copies.
+  - Extended Gate 3 in `scripts/pure-ap/verify-gates.sh` to assert `vm.min_free_kbytes=49152` and `/usr/bin/renice`.
+- **Hardware verification**: Full clean build passed all 8 offline gates (`152` packages, `44` `.ko` with `0` bad vermagic, ARM64 `net_device` ABI `0x558(1368)+88==1456`, verified 64-bit `umull/udiv` disassembly) and live `sysupgrade` validation (`0` disconnects, `0` QDMA/L1 SER/Oops, `5 GHz` `Tx PER 6%`).
+
 ## v6.18.66-ap-r3 (2026-12-11) — 4-Core Lock-Free Pipeline (+40% Throughput), 10G WAN IRQ Isolation & NPU/PPE Field Findings
 
 ### 4-Core Lock-Free Forwarding Pipeline (`files/usr/libexec/ap-irq-rps.sh`)

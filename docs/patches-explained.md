@@ -22,6 +22,7 @@
 | `target/linux/airoha/dts/an7581.dtsi` | 本分支适配 `openwrt` 6.18 thermal 驱动 | 将 `thermal-sensor@1efbd000` 的 `#thermal-sensor-cells` 由 `<0>` 改为 `<1>`，并新增只读 `cpu_die_thermal`（`thermal-sensors = <&thermal 1>`），解决升级上游 6.18 regmap 热驱动后 `airoha-thermal` probe 返回 `-2` 的问题，同时获得 `cpu-thermal` 与 `cpu-die-thermal` 双温区 |
 | `target/linux/airoha/patches-6.18/915-clk-en7523-do-not-sleep-in-en7581-pcie-disable.patch` | John Crispin（重基至 regmap 版） | `en7581_pci_disable()` 在持有时钟自旋锁且关中断的原子上下文运行，删除其中的 `usleep_range(1000, 2000)`，消除 `BUG: scheduling while atomic` |
 | `target/linux/airoha/patches-6.18/9999-15-net-airoha-report-unsupported-ppe-flow-stats.patch` | liujixings | 当 EN7581 MT7996 NPU 固件不支持 `PPE_FUNC_SET_WAIT_FLOW_STATS_SETUP` 时，在 `/sys/kernel/debug/ppe/{summary,entries}` 输出 `flow_stats: unsupported by firmware` 与 `n/a`，而非易误导的 `0 packets / 0 bytes` |
+| `target/linux/airoha/patches-6.18/9999-16-net-airoha-size-qdma-rx-page-pool-to-ring.patch` | Pure AP 自研修复 | `airoha_qdma_init_rx_queue()` 原先对所有 RX 队列硬编码 `pp_params.pool_size = 256`，而主队列 Queue 0 有 `1024` 个描述符，2.5G→5G 长突发大流时易触发 `QDMA RX ring out of host descriptors`；改为 `max_t(unsigned int, 256, ndesc)` 后 Queue 0 页池扩至 `1024`（4×）且小队列不浪费内存 |
 | `target/linux/airoha/patches-6.18/260-*`、`262-*`、`402-09-*` | `openwrt/openwrt@7f31e2bf` | 上游 Airoha AN7581/AN7583 regmap 与多温区 ADC 串行化热驱动补丁 |
 
 ---
@@ -39,7 +40,9 @@
 | `package/kernel/mt76/patches/134-mt7996-use-five-second-channel-MIB-query-deadline.patch` | 重基适配 `10be1829` | 放宽信道 MIB 查询超时阈值至 5 秒，降低高负载下误超时 |
 | `package/kernel/mt76/patches/010-*` ~ `022-*`（13 笔） | `openwrt/mt76` master (`10be182..ddead0a`) | 补齐 RX `hdr_gap` 越界防崩、TXS 越界读、`mt76_tx` 空指针、L1 SER `wiphy_lock`、EHT 能力小端读取、分链路 TX 统计、NPU RX/probe 清理与负 MCU 命令保留 |
 | `package/kernel/mt76/patches/030-*` ~ `043-*`（14 笔） | `openwrt/mt76` `2026-12-08` AP 安全/稳定性修复 | 补齐 IGTK/BIP 释放后使用（UAF）、密钥安装 `GFP_KERNEL`/索引竞态、`rx_lock` 下 PN 初始化、Disassoc 走 ALTX 防休眠卡顿、5G 基础速率、TX status 清理、补丁信号量超时释放与零下温传上报 |
-| `package/kernel/mt76/Makefile` (`PKG_RELEASE 15`) | `openwrt/openwrt@789ea1cb` | 启用 `-DCONFIG_MAC80211_DEBUGFS` 补齐每终端 `mt7996` debugfs 诊断接口，保持与 `Linux 6.18.66` / `mac80211 7.2-r20` 零 ABI 变动 |
+| `package/kernel/mt76/Makefile` (`PKG_RELEASE 16`) | `openwrt/openwrt@789ea1cb` | 启用 `-DCONFIG_MAC80211_DEBUGFS` 补齐每终端 `mt7996` debugfs 诊断接口，保持与 `Linux 6.18.66` / `mac80211 7.2-r20` 零 ABI 变动 |
+| `package/kernel/mt76/patches/044-*` ~ `046-*`（3 笔） | `openwrt/mt76` 非 MLO 精准修复 | `e267055` + `245f890` 补齐 `mt7996` RX 帧实际接收信道上报；`3a31dd8` 仅对主 phy 创建 `led_active_low`（刻意跳过依赖 MLO/新版 `mac80211` 的提交以保持 `6.18.66` 零回归） |
+| `package/kernel/mt76/patches/9998-wifi-mt76-mt7996-fix-u32-overflow-in-tx-stats-per.patch` | Pure AP 自研修复 | 修复 `mt7996/debugfs.c` 中 `success * 100 / attempts` 与 `tx_amsdu[i] * 100 / tx_amsdu_cnt` 的 32 位整数溢出（超过 `42.9M` MPDU 后 `tx_stats` 假报 `Tx PER: 98%`），统一改用 64 位 `div_u64()` |
 | `package/kernel/mac80211/patches/subsys/999-wifi-mac80211-reject-invalid-EHT-guard-intervals.patch` | Zhao Li（Linux 6.18.66 backport） | 在 `ieee80211_calc_rx_airtime()` 拦截超出 `NL80211_RATE_INFO_EHT_GI_3_2` 的非法 EHT GI，防止越界查表 |
 
 ---
