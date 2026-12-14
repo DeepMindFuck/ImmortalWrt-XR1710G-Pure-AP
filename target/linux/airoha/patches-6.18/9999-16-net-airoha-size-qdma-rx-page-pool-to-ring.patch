@@ -1,0 +1,22 @@
+From: DeepMindFuck <87690184+DeepMindFuck@users.noreply.github.com>
+Subject: [PATCH] net: airoha: size QDMA RX page_pool to match RX ring descriptors
+
+airoha_qdma_init_rx_queue() hardcodes pp_params.pool_size = 256 even for
+RX queue 0 which has RX_DSCP_NUM(0) = 1024 descriptors. Under sustained
+2.5G Ethernet to 5G Wi-Fi 7 bursts, the undersized page_pool starves RX
+refill and logs "QDMA RX ring out of host descriptors".
+
+Size pool_size to max_t(unsigned int, 256, ndesc) so queue 0 gets a full
+1024-entry page_pool while keeping 256 for smaller rings.
+
+--- a/drivers/net/ethernet/airoha/airoha_eth.c
++++ b/drivers/net/ethernet/airoha/airoha_eth.c
+@@ -1190,7 +1190,7 @@ static int airoha_qdma_init_rx_queue(struct airoha_queue *q,
+ 				     struct airoha_qdma *qdma, int ndesc)
+ {
+ 	struct page_pool_params pp_params = {
+-		.pool_size = 256,
++		.pool_size = max_t(unsigned int, 256, ndesc),
+ 		.flags = PP_FLAG_DMA_MAP | PP_FLAG_DMA_SYNC_DEV,
+ 		.dma_dir = DMA_FROM_DEVICE,
+ 		.nid = NUMA_NO_NODE,

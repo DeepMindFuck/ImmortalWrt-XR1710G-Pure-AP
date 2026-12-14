@@ -5,12 +5,17 @@ set -u
 echo "=== XR1710G Pure AP Health Check ==="
 date
 uname -a
-printf "Uptime: %s | Load: %s | Packages: %s\n"   "$(awk '{printf "%.0fs (%.1fh)", $1, $1/3600}' /proc/uptime)"   "$(cut -d' ' -f1-3 /proc/loadavg)"   "$(apk list -I 2>/dev/null | wc -l)"
+printf "Uptime: %s | Load: %s | Packages: %s\n" \
+  "$(awk '{printf "%.0fs (%.1fh)", $1, $1/3600}' /proc/uptime)" \
+  "$(cut -d' ' -f1-3 /proc/loadavg)" \
+  "$(apk list -I 2>/dev/null | wc -l)"
 
 OOPS=$(dmesg | grep -iE 'oops|internal error|unable to handle|bug:|call trace|panic|cut here|sleeping function' | wc -l)
 RT_THROT=$(dmesg | grep -c 'RT throttling activated' || true)
+L1_SER=$(dmesg | grep -c 'L1 SER recovery start' || true)
+QDMA_STARVE=$(dmesg | grep -c 'QDMA RX ring out of host descriptors' || true)
 PSTORE=$(ls -A /sys/fs/pstore 2>/dev/null | wc -l)
-echo "Kernel: oops/warn=$OOPS rt_throttling=$RT_THROT pstore=$PSTORE tainted=$(cat /proc/sys/kernel/tainted)"
+echo "Kernel: oops/warn=$OOPS rt_throttling=$RT_THROT l1_ser=$L1_SER qdma_starve=$QDMA_STARVE pstore=$PSTORE tainted=$(cat /proc/sys/kernel/tainted)"
 
 echo "--- Thermal & Fan ---"
 for z in /sys/class/thermal/thermal_zone*; do
@@ -42,7 +47,7 @@ echo "  mt76.npu_enable=$(cat /sys/module/mt76/parameters/npu_enable 2>/dev/null
 
 echo "--- Wi-Fi Queues, SER & Stations ---"
 grep -E 'free pages|BCN Q' /sys/kernel/debug/ieee80211/phy0/mt76/hw-queues 2>/dev/null || true
-grep -E 'SYS_RESET_COUNT|SER_STATUS' /sys/kernel/debug/ieee80211/phy0/mt76/sys_recovery 2>/dev/null || true
+grep -E 'SYS_RESET_COUNT|SER_STATUS|SER_PLE_ERR' /sys/kernel/debug/ieee80211/phy0/mt76/sys_recovery 2>/dev/null || true
 for dev in $(iw dev 2>/dev/null | awk '/Interface/{print $2}'); do
   cnt=$(iw dev "$dev" station dump 2>/dev/null | grep -c '^Station ' || true)
   info=$(iw dev "$dev" info 2>/dev/null | awk '/ssid |channel |txpower /{printf "%s ", $0}')

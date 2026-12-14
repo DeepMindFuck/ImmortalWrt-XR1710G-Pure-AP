@@ -1,0 +1,37 @@
+From 3a31dd8417b48e7a03df7904a12901bb5a5566ed Mon Sep 17 00:00:00 2001
+From: Felix Fietkau <nbd@nbd.name>
+Date: Wed, 11 Nov 2026 11:01:52 +0100
+Subject: [PATCH] wifi: mt76: create the led_active_low file for the primary
+ phy only
+
+Since mt7915 has an mt76 debugfs directory for its second band, the
+led_active_low file also appears there. mt7915_led_set_config() reads
+the LED polarity of the primary phy for both bands, so a write to the
+file of the second band has no effect.
+
+Only create the file for the primary phy, which also is the only phy
+that mt76_led_init() takes the polarity from DT for.
+
+Fixes: 0af0af82bb97 ("mt76: mt7915: introduce mt76 debugfs sub-dir for ext-phy")
+Signed-off-by: Felix Fietkau <nbd@nbd.name>
+---
+ debugfs.c | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/debugfs.c b/debugfs.c
+index 1abb03c..2acabdb 100644
+--- a/debugfs.c
++++ b/debugfs.c
+@@ -113,7 +113,9 @@ mt76_register_debugfs_fops(struct mt76_phy *phy,
+ 
+ 	dir = debugfs_create_dir("mt76", phy->hw->wiphy->debugfsdir);
+ 	debugfs_create_u8("led_pin", 0600, dir, &phy->leds.pin);
+-	debugfs_create_bool("led_active_low", 0600, dir, &phy->leds.al);
++	if (phy == &dev->phy)
++		debugfs_create_bool("led_active_low", 0600, dir,
++				    &phy->leds.al);
+ 	debugfs_create_u32("regidx", 0600, dir, &dev->debugfs_reg);
+ 	debugfs_create_file_unsafe("regval", 0600, dir, dev, fops);
+ 	debugfs_create_file_unsafe("napi_threaded", 0600, dir, dev,
+-- 
+2.43.0
