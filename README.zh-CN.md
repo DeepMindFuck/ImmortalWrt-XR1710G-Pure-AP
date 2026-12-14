@@ -19,7 +19,7 @@
 
 > 本项目是 [naoki66/ImmortalWrt-for-Gemtek-brightspeed](https://github.com/naoki66/ImmortalWrt-for-Gemtek-brightspeed) 的 **`pure-ap` 长期维护分支**，专攻 **Brightspeed / Gemtek XR1710G**（Airoha AN7581 四核 A53 · 2 GiB 内存 · MT7996 BE19000 三频 Wi-Fi 7 · 双 10G USXGMII + 双 1G 电口）。
 >
-> 在完整继承上游开源成果的基础上，我们把底层无线与内核栈升级至 **`Linux 6.18.66` + `mac80211 7.2-r20` + `mt76 2026-11-27-r15`（合入 27 笔 `2026-12-08` 上游修复）+ `hostapd 2026-08-07`**，深度修复了 10 处长期困扰 XR1710G / MT7996 玩家的隐蔽缺陷（含上游 `hostapd` Wi-Fi 7 单 wiphy 5G `POLL_STA` 静默丢包、AN7581 双温区缺失、5G PA 饱和降速、高吞吐 `RT throttling`、增量编译 ABI 错位变砖等），并打磨出一套 **152 包、四口全桥接、零路由冗余、7×24 极致稳定的纯 L2 AP 固件**。
+> 在完整继承上游开源成果的基础上，我们把底层无线与内核栈升级至 **`Linux 6.18.66` + `mac80211 7.2-r20` + `mt76 2026-11-27-r16`（合入 30 笔上游修复 + 64 位 `Tx PER` 防溢出）+ Airoha QDMA RX 页池扩容修复 + `hostapd 2026-08-07`**，深度修复了 10 处长期困扰 XR1710G / MT7996 玩家的隐蔽缺陷（含上游 `hostapd` Wi-Fi 7 单 wiphy 5G `POLL_STA` 静默丢包、AN7581 双温区缺失、5G PA 饱和降速、高吞吐 `RT throttling`、增量编译 ABI 错位变砖等），并打磨出一套 **152 包、四口全桥接、零路由冗余、7×24 极致稳定的纯 L2 AP 固件**。
 
 ---
 
@@ -215,10 +215,10 @@ SSH 登录 AP 后直接执行内置只读巡检脚本：
 | **增删内置软件包 / 主题** | `1710-pure-ap.config` | 75 行精简种子配置，增删 `CONFIG_PACKAGE_*` 即可 |
 | **首次开机四口桥接 / 管理 IP** | `files/etc/uci-defaults/98-pure-ap-network` | 默认 4 口桥接 `br-lan` + DHCP 客户端；已有自定义配置升级时自动跳过 |
 | **开机服务守护与主题兜底** | `files/etc/uci-defaults/99-pure-ap-services` | 禁 `packet_steering`/`airoha_fan`，保活 `wpad`/`fan`，缺主题自动回退 `bootstrap` |
-| **四核无锁转发流水线** | `files/usr/libexec/ap-irq-rps.sh` | CPU0 `mt7996e`+`napi/phy0`，CPU1 单消费者 RPS，CPU2 `ETH0+ETH4`+`napi/qdma`，CPU3 `mt76-tx` |
+| **四核无锁转发流水线** | `files/usr/libexec/ap-irq-rps.sh` | CPU0 `mt7996e`+`napi/phy0`，CPU1 单消费者 RPS，CPU2 `ETH0+ETH4`+`napi/qdma`（`renice`），CPU3 `mt76-tx` |
 | **NPU 卸载与空间复用开关** | `files/etc/modules.d/mt7996e` | `mt76 npu_enable=0` 与 `mt7996e sr_scene_detect=0`（支持刷后机内直接改） |
-| **内核自愈与纯桥接参数** | `files/etc/sysctl.conf` & `files/etc/sysctl.d/99-ap-bridge.conf` | `kernel.panic=3`、`panic_on_oops=1`、`ip_forward=0`、`bridge-nf-call-*=0` |
-| **升级保留文件白名单** | `files/etc/sysupgrade.conf` | 确保重刷时自动保留 `wireless`、`ap-irq-rps.sh` 等关键配置 |
+| **内核自愈与 QDMA/桥接参数** | `files/etc/sysctl.conf` & `files/etc/sysctl.d/99-ap-bridge.conf` | `kernel.panic=3`、`ip_forward=0`、`min_free_kbytes=49152`、`netdev_budget=600` |
+| **升级保留文件白名单** | `files/etc/sysupgrade.conf` | 保留 `wireless` 与核心配置，同时让固件升级平滑更新内置 ROM 脚本 |
 | **Wi-Fi 7 `POLL_STA` 核心补丁** | `package/network/services/hostapd/patches/998-*` & `999-*` | 可直接 `cherry-pick` 到任何 MT7996 / OpenWrt Wi-Fi 7 固件树 |
 | **AN7581 双温区设备树** | `target/linux/airoha/dts/an7581.dtsi` | `#thermal-sensor-cells = <1>` + `cpu_die_thermal` |
 
@@ -275,8 +275,8 @@ bash scripts/pure-ap/build-local.sh
 - **[iscle/openwrt](https://github.com/iscle/openwrt)**（PR #2）— `mt7996` 软重启前复位与关机静默 DMA 补丁来源
 - **[YYH2913/openwrt](https://github.com/YYH2913/openwrt)** — XR1710G Linux 6.18 内核集成参考
 - **[hurrian/openwrt-w1700k](https://github.com/hurrian/openwrt-w1700k)** — PCIe 3.0 x2 速度协商参考
-- **[lvcdy/openwrt_xr1710g](https://github.com/lvcdy/openwrt_xr1710g)** — XR1710G 早期分区与 PHY 移植参考
-- **[Gilly1970/Gemtek-W1700K](https://github.com/Gilly1970/Gemtek-W1700K)** — Airoha 风扇控制参考
+- **[lvcdy/openwrt_xr1710g](https://github.com/lvcdy/openwrt_xr1710g)** — 早期 XR1710G 分区与 PHY 移植参考
+- **[Gilly1970/Gemtek-W1700K](https://github.com/Gilly1970/Gemtek-W1700K)** — Airoha fan control reference
 - 以及各项内核/驱动补丁的原作者：**John Crispin**（`clk-en7523` 原子态睡眠修复）、**Shayne Chen**（`mt7996` `reg_lock` irqsave 防 Panic）、**liujixings**（PPE `flow_stats` 报告修复）、**Lorenzo Bianconi**（Airoha NPU 驱动框架）、**Zhao Li**（`mac80211` EHT GI 边界检查）。
 
 ### 许可证

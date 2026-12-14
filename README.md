@@ -19,7 +19,7 @@
 
 > **`pure-ap`** is a long-term maintained branch forked from [naoki66/ImmortalWrt-for-Gemtek-brightspeed](https://github.com/naoki66/ImmortalWrt-for-Gemtek-brightspeed), engineered specifically for the **Brightspeed / Gemtek XR1710G** (Airoha AN7581 quad-core ARM Cortex-A53 · 2 GiB RAM · MediaTek MT7996 BE19000 tri-band Wi-Fi 7 · Dual 10G USXGMII + Dual 1G RJ45).
 >
-> Building directly on upstream open-source work, this branch upgrades the kernel and wireless stack to **`Linux 6.18.66` + `mac80211 7.2-r20` + `mt76 2026-11-27-r15` (+27 upstream `2026-12-08` fixes) + `hostapd 2026-08-07`**, resolves 10 deep hardware/driver defects (including upstream `hostapd` single-wiphy 5 GHz `POLL_STA` silent drops, missing AN7581 `cpu-die-thermal` zone, 5 GHz PA saturation, high-throughput `RT throttling`, and incremental-build `net_device` ABI mismatches), and delivers a **152-package, 4-port all-bridged, zero-bloat Layer-2 Access Point firmware** hardened for 24×7 unattended operation.
+> Building directly on upstream open-source work, this branch upgrades the kernel and wireless stack to **`Linux 6.18.66` + `mac80211 7.2-r20` + `mt76 2026-11-27-r16` (+30 upstream fixes + 64-bit `Tx PER` fix) + Airoha QDMA RX `page_pool` fix + `hostapd 2026-08-07`**, resolves 10 deep hardware/driver defects (including upstream `hostapd` single-wiphy 5 GHz `POLL_STA` silent drops, missing AN7581 `cpu-die-thermal` zone, 5 GHz PA saturation, high-throughput `RT throttling`, and incremental-build `net_device` ABI mismatches), and delivers a **152-package, 4-port all-bridged, zero-bloat Layer-2 Access Point firmware** hardened for 24×7 unattended operation.
 
 ---
 
@@ -227,10 +227,10 @@ Edit the exact component you want without digging through the entire OpenWrt tre
 | **Add / remove packages or themes** | `1710-pure-ap.config` | 75-line minimal seed config (`CONFIG_PACKAGE_*`) |
 | **First-boot 4-port bridge & mgmt IP** | `files/etc/uci-defaults/98-pure-ap-network` | Bridges `wan+lan2+lan3+lan4` + DHCP client; skips customized APs |
 | **Service guard & LuCI theme fallback** | `files/etc/uci-defaults/99-pure-ap-services` | Disables `packet_steering`/`airoha_fan`, guards `wpad`/`fan` & theme |
-| **4-core lock-free IRQ/RPS pipeline** | `files/usr/libexec/ap-irq-rps.sh` | CPU0 `mt7996e`+`napi/phy0`, CPU1 single-consumer RPS, CPU2 `ETH0+ETH4`+`napi/qdma`, CPU3 `mt76-tx` |
+| **4-core lock-free IRQ/RPS pipeline** | `files/usr/libexec/ap-irq-rps.sh` | CPU0 `mt7996e`+`napi/phy0`, CPU1 RPS, CPU2 `ETH0+ETH4`+`napi/qdma` (`renice`), CPU3 `mt76-tx` |
 | **NPU offload & SR scene switches** | `files/etc/modules.d/mt7996e` | `mt76 npu_enable=0`, `mt7996e sr_scene_detect=0` (editable live) |
-| **Crash self-heal & L2 bridge sysctl** | `files/etc/sysctl.conf` & `files/etc/sysctl.d/99-ap-bridge.conf` | `kernel.panic=3`, `panic_on_oops=1`, `ip_forward=0`, `bridge-nf=0` |
-| **Sysupgrade preservation whitelist** | `files/etc/sysupgrade.conf` | Preserves `wireless`, `ap-irq-rps.sh`, and custom AP scripts |
+| **Crash self-heal & QDMA/L2 sysctl** | `files/etc/sysctl.conf` & `files/etc/sysctl.d/99-ap-bridge.conf` | `kernel.panic=3`, `ip_forward=0`, `min_free_kbytes=49152`, `netdev_budget=600` |
+| **Sysupgrade preservation whitelist** | `files/etc/sysupgrade.conf` | Preserves `wireless` and AP runtime overrides without clobbering ROM scripts |
 | **Wi-Fi 7 `POLL_STA` patches** | `package/network/services/hostapd/patches/998-*` & `999-*` | Cleanly cherry-pickable onto any MT7996 / OpenWrt Wi-Fi 7 tree |
 | **AN7581 dual thermal zones DTS** | `target/linux/airoha/dts/an7581.dtsi` | `#thermal-sensor-cells = <1>` + `cpu_die_thermal` |
 
