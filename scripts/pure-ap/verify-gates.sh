@@ -56,6 +56,8 @@ if [[ -d "$ROOTFS" ]]; then
   [[ ! -e "$ROOTFS/usr/sbin/pon-link-watchdog" ]] || { echo "  found forbidden pon-link-watchdog" >&2; G3_ERR=1; }
   grep -q '^kernel\.panic=3$' "$ROOTFS/etc/sysctl.conf" 2>/dev/null || { echo "  missing kernel.panic=3" >&2; G3_ERR=1; }
   grep -q '^net\.ipv4\.ip_forward=0$' "$ROOTFS/etc/sysctl.conf" 2>/dev/null || { echo "  missing ip_forward=0" >&2; G3_ERR=1; }
+  grep -q '^vm\.min_free_kbytes=49152$' "$ROOTFS/etc/sysctl.conf" 2>/dev/null || { echo "  missing vm.min_free_kbytes=49152" >&2; G3_ERR=1; }
+  [[ -L "$ROOTFS/usr/bin/renice" || -x "$ROOTFS/usr/bin/renice" ]] || { echo "  missing BusyBox renice applet" >&2; G3_ERR=1; }
   grep -q 'airoha_eth\\\.0' "$ROOTFS/usr/libexec/ap-irq-rps.sh" 2>/dev/null || { echo "  ap-irq-rps.sh missing CPU2 eth0 offload" >&2; G3_ERR=1; }
   grep -q 'airoha_eth\\\.4' "$ROOTFS/usr/libexec/ap-irq-rps.sh" 2>/dev/null || { echo "  ap-irq-rps.sh missing CPU2 eth4 (10G wan) offload" >&2; G3_ERR=1; }
   grep -q 'mt76-tx\*' "$ROOTFS/usr/libexec/ap-irq-rps.sh" 2>/dev/null || { echo "  ap-irq-rps.sh missing CPU3 mt76-tx pinning" >&2; G3_ERR=1; }
