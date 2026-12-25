@@ -12,6 +12,8 @@
   <a href="https://www.kernel.org/"><img src="https://img.shields.io/badge/Linux-6.18.68-red" alt="Linux 6.18.68" /></a>
   <img src="https://img.shields.io/badge/MT7996-Wi--Fi%207%20%2B%20Dual%2010G-orange" alt="MT7996 Wi-Fi 7 + Dual 10G" />
   <img src="https://img.shields.io/badge/SoC-Airoha%20AN7581-informational" alt="SoC Airoha AN7581" />
+  <a href="https://github.com/DeepMindFuck/ImmortalWrt-XR1710G-Pure-AP/releases"><img src="https://img.shields.io/badge/Release-v6.18.68--ap--r1-brightgreen" alt="Release v6.18.68-ap-r1" /></a>
+  <a href="#7-10-gate-offline-anti-brick-arm64-abi--ucode-verification"><img src="https://img.shields.io/badge/Anti--Brick%20CI-10--Gate%20Verified-blueviolet" alt="10-Gate Anti-Brick CI" /></a>
   <a href="https://spdx.org/licenses/GPL-2.0-only.html"><img src="https://img.shields.io/badge/License-GPL--2.0--only-green" alt="GPL-2.0-only" /></a>
 </p>
 
@@ -19,14 +21,42 @@
 
 > **`pure-ap`** is a long-term maintained branch forked from [naoki66/ImmortalWrt-for-Gemtek-brightspeed](https://github.com/naoki66/ImmortalWrt-for-Gemtek-brightspeed), engineered specifically for the **Brightspeed / Gemtek XR1710G** (Airoha AN7581 quad-core ARM Cortex-A53 · 2 GiB RAM · MediaTek MT7996 BE19000 tri-band Wi-Fi 7 · Dual 10G USXGMII + Dual 1G RJ45).
 >
-> Building directly on upstream open-source work, this branch upgrades the kernel and wireless stack to **`Linux 6.18.68` + `mac80211 7.2-r24` + `mt76/mt7996e 2026-12-17` + `hostapd 2026-12-03-r5` + `wifi-scripts 1.0-r7` + `ucode 2026-12-13` + `iwinfo 2026-12-16` (`998+999`) + Airoha QDMA RX `page_pool` / WDT 28s+sysfs / `ethtool -S` 29 counters + `libopenssl3 3.5.10`**, resolves 10 deep hardware/driver defects (including upstream `hostapd` single-wiphy 5 GHz `POLL_STA` silent drops, missing AN7581 `cpu-die-thermal` zone, 5 GHz PA saturation, high-throughput `RT throttling`, and incremental-build `net_device` ABI mismatches), and delivers a **152-package, 4-port all-bridged, zero-bloat Layer-2 Access Point firmware** hardened for 24×7 unattended operation.
+> Building directly on upstream open-source work, this branch upgrades the kernel and wireless stack to **`Linux 6.18.68` + `mac80211 7.2-r24` + `mt76/mt7996e 2026-12-17` + `hostapd 2026-12-03-r5` + `wifi-scripts 1.0-r7` + `ucode 2026-12-13` + `iwinfo 2026-12-16` (`998+999`) + Airoha QDMA RX `page_pool` / WDT 28s+sysfs / `ethtool -S` 29 counters + `libopenssl3 3.5.10`**, resolves **14 deep hardware, driver, and security defects** (including upstream `hostapd` single-wiphy 5 GHz `POLL_STA` silent drops, cross-radio unauth DoS, `iwinfo` multi-radio cross-band misreporting, Airoha WDT 30s EINVAL boot errors, missing AN7581 `cpu-die-thermal`, 5 GHz PA saturation, high-throughput `RT throttling`, 13 OpenSSL CVEs, and incremental-build ABI / `ucode` lockstep bricks), and delivers a **~152-package, 4-port all-bridged, zero-bloat Layer-2 Access Point firmware** hardened for 24×7 unattended operation.
+
+---
+
+## 🔥 What's New in `v6.18.68-ap-r1` (2026-12-25): Full-Stack Upgrades & Real-World Gains
+
+> [!IMPORTANT]
+> **At a Glance**: Engineered for **maximum stability, peak Wi-Fi 7 throughput, hardened security, and zero-brick confidence**, `v6.18.68-ap-r1` brings **800+ hand-audited file updates across 6 core layers** — absorbing every worthwhile upstream improvement while deliberately excluding known regressions, all while holding the exact **~152-package zero-bloat** baseline and passing closed-loop physical XR1710G benchmarks!
+
+### What We Upgraded × Real-World Benefits You Get
+
+| Layer | Engineering Work & Technical Depth | Tangible Benefits on Your Hardware |
+| :--- | :--- | :--- |
+| **1. Precision Kernel Upgrade** | **`Linux 6.18.66 → 6.18.68`** — synced upstream `target/linux/generic` fixes (`mt7530 ATC/VTCR`, flowtable teardown, phylib IRQ recovery), rebased custom `675-07` & `744` Realtek SerDes patches, and **deliberately skipped `6.18.69`** (known TUN/ping regression) | Latest stable 6.18 kernel fixes with **zero forwarding or tunnel regressions** |
+| **2. Lockstep Wi-Fi 7 Stack & Cherry-Picked Hardening** | Upgraded **`mac80211 7.2-r24`** (unique `901/902/903` numbering + early retry-limit validation), **`mt76/mt7996e 2026-12-17`** (native 64-bit `Tx PER`, 16-bucket A-MPDU, `ple_info/pse_info` split, L1 SER escalation, unencrypted-frame drop & multicast PN checks, plus cherry-picked RRO/EHT/A-MSDU/RXD/DFS patches — **explicitly excluding `999z` to avoid PPDU truncation stalls**), **`hostapd 2026-12-03-r5`** (**dropped cross-radio unauth DoS patch `050`**, kept `998+999` `POLL_STA` fix), lockstep **`wifi-scripts 1.0-r7` + `ucode 2026-12-13` + `iw 6.17-r3`**, and **`iwinfo 2026-12-16` with `998+999` multi-radio patches** | ① Eliminates cross-radio unauth disconnect DoS; ② fixes LuCI/`iwinfo` misreporting 5 GHz/6 GHz radios onto 2.4 GHz `ch11`; ③ prevents silent no-Wi-Fi boots from `hostapd`/`ucode` drift; ④ achieves **`0.52%` TX retry** and smoother multi-client airtime |
+| **3. Airoha AN7581 Watchdog, NPU Memory & 10G Polish** | **Complete 3-piece WDT fix** (`200-watchdog-airoha-default-28s` + `CONFIG_WATCHDOG_SYSFS=y` + `procd 2026-12-14` `001` EINVAL fallback); expanded DTS `npu-txbufid@90c00000` to **`0x10000` (64 KiB)** with `939` bounds validation; exposed **29 hardware GDM counters via `ethtool -S wan`** (`9999-40`), serialized NPU mailbox (`9999-44`), silenced `v0.1111` log spam (`9999-14`), and fixed **USXGMII renegotiation relink** (`9999-45`) | ① **Zero `WDT failed to set timeout 30s` boot errors** (`timeout=28s` live in sysfs); ② reliable 10G/2.5G link recovery after upstream switch reboots; ③ full NIC hardware telemetry |
+| **4. 16 Core Userspace & Security CVE Upgrades** | Synced **`libopenssl3 3.5.10`** (**13 upstream CVEs fixed**), **`ca-bundle 20261130`**, **`dropbear 2026.95`**, **`mbedtls 3.6.8`**, **`mtd 30`** (fixes `mtd verify` exit code), `procd 2026-12-14`, `busybox r8`, `netifd`, `uhttpd`, `ubox`/`libubox`/`fstools`/`uci`/`ustream-ssl`/`uclient`, and **`apk 3.0.10`** | Hardened TLS, SSH, and flash-verification security posture with **zero added bloat** (~152 packages total) |
+| **5. Runtime Tuning & Upgrade Hygiene Polish** | Fixed `ap-irq-rps.sh` `renice -10` idempotency (stops stacking to `-20` across hotplug events); restored `rmem_default`/`wmem_default = 524288` in `sysctl.conf` (prevents `11-wireless-buffers.conf` from halving socket defaults to 256 KiB); pruned `sysupgrade.conf` to clean 2 lines; disabled unused `radius` daemon; updated `ap-health-check.sh` for `ple_info` | No burst buffer regression, config-preserving sysupgrades never clobber newer ROM scripts, and clean one-command diagnostics |
+| **6. 8-Gate → 10-Gate Anti-Brick CI & Fresh Feeds Sync** | Added **Gate 9 (static `import/export` parity across all 22 wireless `.uc` scripts)** and **Gate 10 (`DISTRIB_REVISION` metadata, clean `sysupgrade.conf`, and `0755` script mode check)**, plus DTB/WDT/`iwinfo`/`procd` assertions and rebased `argon`/`luci`/`helloworld`/`ac_agent` feed patches | Blocks ABI drift, missing `ucode` wireless symbols, broken script modes, and stale metadata **before** an `.itb` is ever published — Fork & cloud-build cleanly out of the box |
+
+### Physical XR1710G Verification Scorecard (`v6.18.68-ap-r1`)
+
+| Metric | Measured Result | Notes |
+| :--- | :--- | :--- |
+| **Wi-Fi 7 Throughput (5 GHz 160 MHz @ 19 dBm)** | **4-stream `1,249 Mbps` DL / `1,341 Mbps` UL** (LAN peak **`1,432 Mbps`**) | **0 `RT throttling`**, **0 AQM drops** |
+| **RF Stability & Probing** | **`0.52%` TX retry** · Dual-band `POLL_STA` **`10/10` (0 ms)** | **0 `L1 SER`**, **0 `QDMA` starvation**, **0 `dmesg` errors** |
+| **Footprint & Thermals** | **~152 pkgs** · **`~1.68 GB / 1.85 GB` free RAM** · **`51–54 °C`** dual zones · **`~930 RPM`** fan | Whisper-quiet 24×7 unattended operation |
+| **Offline Quality Gates** | **10 / 10 PASS** (ARM64 `objdump` ABI proof + 22-file `ucode` parity) | Full ledger in [CHANGELOG.md](CHANGELOG.md) & [docs/patches-explained.md](docs/patches-explained.md) |
 
 ---
 
 ## Table of Contents
 
+- [🔥 What's New in `v6.18.68-ap-r1` (2026-12-25)](#-whats-new-in-v61868-ap-r1-2026-12-25-full-stack-upgrades--real-world-gains)
 - [1. Why Pure L2 Bridge AP?](#1-why-pure-l2-bridge-ap)
-- [2. 10 Deep Upstream Fixes & Measured Results](#2-10-deep-upstream-fixes--measured-results)
+- [2. 14 Deep Hardware, Driver & Security Fixes & Measured Results](#2-14-deep-hardware-driver--security-fixes--measured-results)
 - [3. Hardware Topology, Port Map & Flashing Redlines](#3-hardware-topology-port-map--flashing-redlines)
 - [4. 3-Minute Quickstart & 5 GHz PA Sweet-Spot Tuning](#4-3-minute-quickstart--5-ghz-pa-sweet-spot-tuning)
 - [5. Want a Full Main Router or Custom Build? Ready-to-Paste AI Prompts](#5-want-a-full-main-router-or-custom-build-ready-to-paste-ai-prompts)
@@ -63,13 +93,13 @@ Compared with cramming PPPoE dialing, NAT, firewalling, DNS/AdBlock, VPN/proxy s
 | **5 GHz `POLL_STA` Probing** | Upstream single-wiphy `drv->ctx` bug (`0/5` silent drops) | **`10/10` sub-millisecond `AP-STA-POLL-OK` on 2.4G & 5G** |
 | **Dual CPU Thermal Zones** | Missing `cpu-die-thermal` (`airoha-thermal` probe `-2` on 6.18) | **Both `cpu-thermal` + `cpu-die-thermal` active & verified** |
 | **IRQ & Forwarding Pipeline** | `airoha_eth.0` & `mt7996e` collide on CPU0 (`RT throttling`) | **4-core lock-free pipeline (`CPU0–3` pinned, 10G `wan` IRQ isolated, 1.43 Gbps LAN / 1.34 Gbps WAN, 0 throttling)** |
-| **Anti-Brick Protection** | No built-in OOT `.ko` ABI verification | **8-gate offline CI including ARM64 `objdump` `net_device` ABI proof** |
+| **Anti-Brick Protection** | No built-in OOT `.ko` ABI verification | **10-gate offline CI including ARM64 `objdump` `net_device` ABI + 22-file `ucode` symbol parity proof** |
 
 > **Need a full main router with all of these kernel, driver, and Wi-Fi 7 fixes?** You don't have to give up this branch — jump directly to [Section 5: Ready-to-Paste AI Prompts](#5-want-a-full-main-router-or-custom-build-ready-to-paste-ai-prompts) to convert this branch into a full main router in minutes while preserving every low-level fix.
 
 ---
 
-## 2. 10 Deep Upstream Fixes & Measured Results
+## 2. 14 Deep Hardware, Driver & Security Fixes & Measured Results
 
 Layered cleanly on top of [naoki66/ImmortalWrt-for-Gemtek-brightspeed](https://github.com/naoki66/ImmortalWrt-for-Gemtek-brightspeed) (`475b6b67`), this branch integrates verified upstream syncs from `openwrt/openwrt`, `openwrt/mt76`, `iscle/openwrt`, plus our own root-cause fixes — all closed-loop verified on physical XR1710G hardware (see [docs/patches-explained.md](docs/patches-explained.md) for patch-by-patch technical analysis).
 
@@ -97,6 +127,10 @@ Layered cleanly on top of [naoki66/ImmortalWrt-for-Gemtek-brightspeed](https://g
 | **8** | **Misleading `0` PPE flow-stats counter** | Integrated `target/linux/airoha/patches-6.18/9999-15` reporting `flow_stats: unsupported by firmware (n/a)` when EN7581 MT7996 firmware lacks `PPE_FUNC_SET_WAIT_FLOW_STATS_SETUP` | Accurate diagnostics instead of false-zero counters |
 | **9** | **Sysupgrade overwriting Wi-Fi config & missing-theme LuCI crash** | Fixed `03_wireless` to skip overwriting existing `wireless.radio0` config across sysupgrade; added `99-pure-ap-services` to fall back cleanly to `/luci-static/bootstrap` and guard `wpad`/`fan` | Config-preserving upgrades retain every radio setting; LuCI never white-screens |
 | **10** | **Silent brick from incremental `vmlinux`/`.ko` ABI drift** | Built `scripts/pure-ap/verify-gates.sh` 10-gate offline suite with **ARM64 `objdump` disassembly asserting `offsetof(net_device, dev) + 88 == cfg80211.ko dev.parent`** in every CI and local build | Catches any struct-offset ABI mismatch before an `.itb` can ever leave the build machine |
+| **11** | **`iwinfo` / LuCI misreporting 5 GHz & 6 GHz radios onto 2.4 GHz `ch11`** | Upgraded to `iwinfo 2026-12-16` and restored patches `998` (multi-radio band/frequency isolation) & `999` (skip `ap-vlan` scan) | `radio0`/`radio1`/`radio2` report accurate per-radio channels, widths, and TX power across LuCI and CLI |
+| **12** | **Boot `WDT failed to set timeout 30s: Invalid argument` & missing sysfs** | Implemented complete 3-piece watchdog fix: `200-watchdog-airoha-default-28s.patch` + `CONFIG_WATCHDOG_SYSFS=y` + `procd 2026-12-14` `001` EINVAL fallback | **0 `dmesg` errors**, `/sys/class/watchdog/watchdog0/timeout` reports `28s`, reliable hardware watchdog recovery |
+| **13** | **Cross-radio unauth DoS (`hostapd 050`), 13 OpenSSL CVEs & `mtd verify` bug** | Upgraded to `hostapd 2026-12-03-r5` (dropped `050`), synced 16 security/core packages (`libopenssl3 3.5.10`, `ca-bundle 20261130`, `dropbear 2026.95`, `mbedtls 3.6.8`, `mtd 30`, `apk 3.0.10`) | Eliminates cross-radio DoS and known TLS/SSH CVEs while preserving accurate flash verification and the ~152-package footprint |
+| **14** | **Silent no-Wi-Fi boots on partial `hostapd`/`ucode` bumps + `renice` stacking + buffer halving** | Lockstep-upgraded `hostapd`/`wifi-scripts`/`ucode` + added **Gate 9 (22-file `.uc` symbol parity)** & **Gate 10**; made `ap-irq-rps.sh` `renice -10` idempotent, restored `rmem/wmem_default=524288`, pruned `sysupgrade.conf` to 2 lines | Eliminates lockstep Wi-Fi boot failures, prevents stale ROM-script overwrites on sysupgrade, and preserves burst socket buffers |
 
 ---
 
@@ -165,8 +199,9 @@ Follow these requirements strictly:
    - Linux 6.18.68 kernel and target/linux/airoha/dts/an7581.dtsi dual thermal zones
    - target/linux/airoha/patches-6.18/915-clk-en7523-do-not-sleep-in-en7581-pcie-disable.patch
    - target/linux/airoha/patches-6.18/9999-15-net-airoha-report-unsupported-ppe-flow-stats.patch
-   - package/network/services/hostapd/patches/998-* and 999-* (Wi-Fi 7 single-wiphy POLL_STA fix)
-   - package/kernel/mt76/patches/126, 127, 128, 133, 134, 9995, 9996, 9997 (incl. mt76.npu_enable)
+   - target/linux/airoha/patches-6.18/200-watchdog-airoha-default-28s.patch + CONFIG_WATCHDOG_SYSFS=y + procd/patches/001-* (3-piece WDT fix)
+   - package/network/services/hostapd/patches/998-* and 999-* (Wi-Fi 7 single-wiphy POLL_STA fix) and iwinfo/patches/998-* / 999-* (multi-radio fix)
+   - package/kernel/mt76/patches/0080, 914, 9990, 9996, 9997, 99991, 999g–999n (incl. mt76.npu_enable; keep 999z excluded)
    - package/kernel/mac80211/patches/subsys/999-wifi-mac80211-reject-invalid-EHT-guard-intervals.patch
    - package/network/config/airoha-an7581-mt7996-board/files/etc/uci-defaults/03_wireless (config guard)
    - kernel.panic=3 and kernel.panic_on_oops=1 (do NOT re-add 99-kernel-oops-debug.conf)
@@ -189,7 +224,7 @@ Follow these requirements strictly:
 
 3. Update verification gates and CI:
    - Extend `scripts/pure-ap/verify-gates.sh` for the router seed (relax Pure-AP-only Gate 2/3 checks
-     while STRICTLY keeping Gates 1, 4, 5, 6, 7 [ARM64 objdump net_device ABI], and 8 [vermagic]).
+     while STRICTLY keeping Gates 1, 4, 5, 6, 7 [ARM64 objdump net_device ABI], 8 [vermagic/params], 9 [22-file ucode parity], and 10 [metadata/script modes]).
    - Add `1710-full-router.config` to `.github/workflows/build-pure-ap.yml` `config_seed` choices.
 
 4. Verify `make defconfig` + script syntax + `bash scripts/pure-ap/privacy-audit.sh`, show a concise
@@ -254,7 +289,7 @@ bash scripts/pure-ap/build-local.sh
 ## 7. 10-Gate Offline Anti-Brick, ARM64 ABI & ucode Verification
 
 <p align="center">
-  <img src="docs/assets/en/08-ci-8-gates-pipeline.png" alt="8-Gate Offline Anti-Brick and ARM64 net_device ABI Verification Pipeline" width="100%" />
+  <img src="docs/assets/en/08-ci-8-gates-pipeline.png" alt="10-Gate Offline Anti-Brick, ARM64 net_device ABI & ucode Verification Pipeline" width="100%" />
 </p>
 
 Both `scripts/pure-ap/build-local.sh` and GitHub Actions automatically run [scripts/pure-ap/verify-gates.sh](scripts/pure-ap/verify-gates.sh):
