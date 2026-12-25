@@ -2,6 +2,7 @@
 # Ensure pure L2 bridge AP service baseline on fresh boot / sysupgrade
 [ -x /etc/init.d/packet_steering ] && /etc/init.d/packet_steering disable 2>/dev/null || true
 [ -x /etc/init.d/airoha_fan ] && /etc/init.d/airoha_fan disable 2>/dev/null || true
+[ -x /etc/init.d/radius ] && /etc/init.d/radius disable 2>/dev/null || true
 [ -x /etc/init.d/fan ] && /etc/init.d/fan enable 2>/dev/null || true
 [ -x /etc/init.d/wpad ] && /etc/init.d/wpad enable 2>/dev/null || true
 

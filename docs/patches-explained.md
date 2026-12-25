@@ -53,3 +53,18 @@
 - `files/usr/libexec/ap-irq-rps.sh` + `files/etc/hotplug.d/iface/95-ap-irq-rps` + `files/etc/rc.local`：四核无锁流水线——`CPU0` 承载 `mt7996e` MSI + `napi/phy0*`，`CPU1` 专责 `wan/lan2/cpu` 单消费者 RPS（`rps_cpus=2`），`CPU2` 承载 `airoha_eth.0`（QDMA0）+ `airoha_eth.4`（QDMA1 / 10G `wan`）硬中断与 `napi/qdma*`，`CPU3` 独占 `mt76-tx phy0`（`SCHED_FIFO`），消除多核自旋锁竞争、10G `wan` 口撞核与 `RT throttling`。
 - `files/etc/uci-defaults/98-pure-ap-network` & `99-pure-ap-services`：首次刷机自动配好 4 口全桥接 DHCP 管理口，保留配置升级不覆写；缺主题自动回退 `/luci-static/bootstrap`。
 - 移除 `99-kernel-oops-debug.conf`（防止覆盖 `kernel.panic=3`）与 `pon-link-watchdog`（XR1710G 无 PON 硬件）。
+
+---
+
+## 五、`v6.18.68-ap-r1`（2026-12-25）新增内核 / 无线 / 用户态补丁总账
+
+| 组件 / 文件 | 来源 / 归属 | 解决的问题 |
+| :--- | :--- | :--- |
+| `target/linux/generic` + `include/kernel-6.18` | `immortalwrt/master` (`6.18.68`) | 升级至 `Linux 6.18.68`（刻意跳过存在 TUN/ping 回归的 `6.18.69`），重基保留 `675-07` 与 `744` Realtek SerDes |
+| `target/linux/airoha/patches-6.18/200-watchdog-airoha-default-28s.patch` + `an7581/config-6.18` (`CONFIG_WATCHDOG_SYSFS=y`) + `package/system/procd/patches/001-watchdog-fallback-to-driver-timeout.patch` | `naoki66` / `immortalwrt` | 三件套彻底根治开机 `WDT failed to set timeout 30s: Invalid argument` 报错并开放 `/sys/class/watchdog/watchdog0/*`（`timeout=28s`） |
+| `target/linux/airoha/patches-6.18/939-*` + `an7581-npu-wlan.dtsi` | `naoki66` + Pure AP 适配 | 校验 `tx-bufid` 预留边界并将 `npu-txbufid@90c00000` 扩至 `0x10000`（`64 KiB`）、`npu-ba` 顺移至 `0x90c10000`（`2 MiB`） |
+| `target/linux/airoha/patches-6.18/9999-{14,40,44,45}-*` | `naoki66` | 静默 NPU `v0.1111` 告警、开放 `ethtool -S wan` 29 项 GDM 硬件计数、序列化 NPU mailbox、修复 USXGMII 重协商 relink |
+| `package/kernel/mac80211` (`7.2-r24`) + `901/902/903` | `immortalwrt/master` + 重命名防冲突 | 对齐 `mt76 2026-12-17` API；将三笔定制补丁重命名为唯一 `901/902/903` 消除编号碰撞（含 `retry_short/long` 提前校验） |
+| `package/kernel/mt76` (`2026-12-17~8ff5a5a1`) + `0080/914/9990/99991/999g/999h/999l/999m/999n` | `immortalwrt/master` + `naoki66` 精选 | 上游已原生合入 64 位 `Tx PER`、16 桶 A-MPDU、`ple_info/pse_info` 拆分、L1 SER 升级、无密钥丢弃与组播 PN 校验；精选补齐 RRO 释放、`MODE_EHT`、A-MSDU 聚包、RXD/MCU 边界校验与 DFS CAC 重校准；**明确排除 `999z`（PPDU 截断停顿嫌疑）与无用 `110-mt7915`** |
+| `package/network/services/hostapd` (`2026-12-03-r5`) + `wifi-scripts 1.0-r7` + `ucode 2026-12-13` + `iw 6.17-r3` + `iwinfo 2026-12-16` (`998+999`) | `immortalwrt/master` + `naoki66` | 删除 `050-Fix-OpenWrt-13156` 跨射频未认证断联漏洞；锁步升级 `wifi-scripts`/`ucode` 保持 `common.uc` 符号 100% 对齐；补齐 `iwinfo 998+999` 根治多射频共享 `phy0` 串频到 2G `ch11` |
+| `libopenssl3 3.5.10` / `ca-bundle 20261130` / `mtd 30` / `dropbear 2026.95` / `mbedtls 3.6.8` / `busybox r8` / `netifd` / `uhttpd` / `ubox` / `libubox` / `fstools` / `uci` / `ustream-ssl` / `uclient` / `apk 3.0.10` | `immortalwrt/master` | 同步全部安全补丁（含 OpenSSL 13 个 CVE、`mtd verify` 退出码修复、Dropbear/mbedTLS CVE）与基础库 |

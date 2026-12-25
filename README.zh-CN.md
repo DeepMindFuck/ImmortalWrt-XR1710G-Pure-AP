@@ -9,7 +9,7 @@
 <p align="center">
   <a href="https://github.com/DeepMindFuck/ImmortalWrt-XR1710G-Pure-AP/actions/workflows/build-pure-ap.yml"><img src="https://img.shields.io/github/actions/workflow/status/DeepMindFuck/ImmortalWrt-XR1710G-Pure-AP/build-pure-ap.yml?branch=pure-ap&label=Build%20Pure%20AP" alt="Build Pure AP" /></a>
   <a href="https://github.com/naoki66/ImmortalWrt-for-Gemtek-brightspeed"><img src="https://img.shields.io/badge/base-naoki66%2FImmortalWrt--for--Gemtek--brightspeed-blue" alt="Base Fork" /></a>
-  <a href="https://www.kernel.org/"><img src="https://img.shields.io/badge/Linux-6.18.66-red" alt="Linux 6.18.66" /></a>
+  <a href="https://www.kernel.org/"><img src="https://img.shields.io/badge/Linux-6.18.68-red" alt="Linux 6.18.68" /></a>
   <img src="https://img.shields.io/badge/MT7996-Wi--Fi%207%20%2B%20Dual%2010G-orange" alt="MT7996 Wi-Fi 7 + Dual 10G" />
   <img src="https://img.shields.io/badge/SoC-Airoha%20AN7581-informational" alt="SoC Airoha AN7581" />
   <a href="https://spdx.org/licenses/GPL-2.0-only.html"><img src="https://img.shields.io/badge/License-GPL--2.0--only-green" alt="GPL-2.0-only" /></a>
@@ -19,7 +19,7 @@
 
 > 本项目是 [naoki66/ImmortalWrt-for-Gemtek-brightspeed](https://github.com/naoki66/ImmortalWrt-for-Gemtek-brightspeed) 的 **`pure-ap` 长期维护分支**，专攻 **Brightspeed / Gemtek XR1710G**（Airoha AN7581 四核 A53 · 2 GiB 内存 · MT7996 BE19000 三频 Wi-Fi 7 · 双 10G USXGMII + 双 1G 电口）。
 >
-> 在完整继承上游开源成果的基础上，我们把底层无线与内核栈升级至 **`Linux 6.18.66` + `mac80211 7.2-r20` + `mt76 2026-11-27-r16`（合入 30 笔上游修复 + 64 位 `Tx PER` 防溢出）+ Airoha QDMA RX 页池扩容修复 + `hostapd 2026-08-07`**，深度修复了 10 处长期困扰 XR1710G / MT7996 玩家的隐蔽缺陷（含上游 `hostapd` Wi-Fi 7 单 wiphy 5G `POLL_STA` 静默丢包、AN7581 双温区缺失、5G PA 饱和降速、高吞吐 `RT throttling`、增量编译 ABI 错位变砖等），并打磨出一套 **152 包、四口全桥接、零路由冗余、7×24 极致稳定的纯 L2 AP 固件**。
+> 在完整继承上游开源成果的基础上，我们把底层无线与内核栈升级至 **`Linux 6.18.68` + `mac80211 7.2-r24` + `mt76/mt7996e 2026-12-17` + `hostapd 2026-12-03-r5` + `wifi-scripts 1.0-r7` + `ucode 2026-12-13` + `iwinfo 2026-12-16`（`998+999` 多射频防串频）+ Airoha QDMA RX 页池/WDT 28s+sysfs/`ethtool -S` 29 项计数 + `libopenssl3 3.5.10`**，深度修复了 10 处长期困扰 XR1710G / MT7996 玩家的隐蔽缺陷（含上游 `hostapd` Wi-Fi 7 单 wiphy 5G `POLL_STA` 静默丢包、AN7581 双温区缺失、5G PA 饱和降速、高吞吐 `RT throttling`、增量编译 ABI 错位变砖等），并打磨出一套 **152 包、四口全桥接、零路由冗余、7×24 极致稳定的纯 L2 AP 固件**。
 
 ---
 
@@ -31,7 +31,7 @@
 - [四、3 分钟开箱上手与 5G 满血调优](#四3-分钟开箱上手与-5g-满血调优)
 - [五、想变成「完整路由版」或自定义功能？直接复制给 AI 的提示词](#五想变成完整路由版或自定义功能直接复制给-ai-的提示词)
 - [六、按部件手动编辑与编译指南（云编译 / 本地编译）](#六按部件手动编辑与编译指南云编译--本地编译)
-- [七、8 项离线防变砖门禁与刷后体检](#七8-项离线防变砖门禁与刷后体检)
+- [七、10 项离线防变砖门禁与刷后体检](#七10-项离线防变砖门禁与刷后体检)
 - [八、上游致谢与开源许可证](#八上游致谢与开源许可证)
 
 ---
@@ -59,11 +59,11 @@
 | :--- | :--- | :--- |
 | **预装软件包数** | 290+ 包（含防火墙/DHCP/PPP/多种代理及扩展） | **~152 包**（零路由、零 PON、零冗余守护进程） |
 | **默认网口形态** | `wan` 与 `lan2–4` 分离，开 DHCP 易与主路由冲突 | **4 口全桥接 (`br-lan`) + 默认 DHCP 管理 IP**，盲插即用 |
-| **内核 / 无线栈** | Linux 6.18.60（上游基线 `475b6b67`） | **Linux 6.18.66 + mac80211 7.2 + mt76 2026-11-27 + hostapd 2026-08-07** |
+| **内核 / 无线栈** | Linux 6.18.60（上游基线 `475b6b67`） | **Linux 6.18.68 + mac80211 7.2-r24 + mt76 2026-12-17 + hostapd 2026-12-03-r5 + wifi-scripts 1.0-r7 + openssl 3.5.10** |
 | **5G `POLL_STA` 探活** | 上游单 wiphy 多射频 `drv->ctx` 缺陷（5G 静默丢包 `0/5`） | **双频 `10/10` 亚毫秒命中 `AP-STA-POLL-OK`** |
 | **CPU 双温区监控** | 缺少 `cpu-die-thermal`（升级 6.18 thermal 驱动易 probe `-2`） | **`cpu-thermal` + `cpu-die-thermal` 双温区完整可读** |
 | **高吞吐转发流水线** | `airoha_eth.0` 与 `mt7996e` 同落 CPU0，易触发 `RT throttling` | **四核无锁流水线（`CPU0–3` 专核绑核 + 10G `wan` 防撞核，内网 1.43G / 外网 1.34G，零限流）** |
-| **刷机防变砖保护** | 无内置 OOT `.ko` ABI 校验 | **8 项离线防变砖门禁（含 ARM64 `objdump` `net_device` 偏移对齐检查）** |
+| **刷机防变砖保护** | 无内置 OOT `.ko` ABI 校验 | **10 项离线防变砖门禁（含 ARM64 `objdump` `net_device` 偏移对齐 + 22 文件 `ucode` 符号一致性校验）** |
 
 > **如果你确实需要全功能路由版，但又想要我们所有的底层稳定性和 Wi-Fi 7 修复**：无需放弃本仓库！直接翻到下方 **[第五节：AI 一键改造完整路由版提示词](#五想变成完整路由版或自定义功能直接复制给-ai-的提示词)**，把提示词复制给 AI，几分钟即可在保留全部底层修复的基础上切换回完整路由版。
 
@@ -96,7 +96,7 @@
 | **7** | **PCIe 关停原子态睡眠 & `reg_lock` 竞态 Panic & 软重启残留 DMA** | 整合 `clk-en7523` 补丁 `915`（去原子上下文 `usleep_range`）、`mt76` 补丁 `126/127/128/133/134`（`reg_lock` irqsave、NPU RX refill、SER 恢复、重启前静默 DMA、5 秒 MIB 超时）及 `mac80211` `999`（拦截非法 EHT GI） | 反复冷热重启约 **35 秒干净恢复**，彻底消除 SError Panic 与重启挂死 |
 | **8** | **PPE `flow_stats` 假零误导排障** | 整合 `target/linux/airoha/patches-6.18/9999-15`，当 EN7581 MT7996 固件不支持 `PPE_FUNC_SET_WAIT_FLOW_STATS_SETUP` 时明确输出 `flow_stats: unsupported by firmware (n/a)` | 排障信息真实可信，不再把未实现计数器误判为“未加速的 0” |
 | **9** | **刷机覆盖无线配置 & 换主题后 LuCI 白屏** | 修复 `03_wireless` 在保留配置升级时误覆写 `radio0.channel` / `radio2.disabled`；新增 `99-pure-ap-services` 在缺失第三方主题时自动回退 `/luci-static/bootstrap` 并保活 `wpad` / `fan` | 跨版本保留配置升级零丢参数，LuCI 100% 正常打开 |
-| **10** | **增量编译导致 `vmlinux` 与 OOT `.ko` ABI 错位变砖** | 编写 `scripts/pure-ap/verify-gates.sh` 8 项离线防变砖门禁，内置 **ARM64 `objdump` 自动比对 `vmlinux` 与 `cfg80211.ko` 的 `struct net_device` 偏移（`0x558 + 88 == #1456`）** 并接入 GitHub Actions | 任何潜在内核/模块 ABI 错位在出包前即被 CI 自动拦截，彻底杜绝把坏包刷进硬件 |
+| **10** | **增量编译导致 `vmlinux` 与 OOT `.ko` ABI 错位变砖** | 编写 `scripts/pure-ap/verify-gates.sh` 10 项离线防变砖门禁，内置 **ARM64 `objdump` 自动比对 `vmlinux` 与 `cfg80211.ko` 的 `struct net_device` 偏移（`0x558 + 88 == #1456`）** 并接入 GitHub Actions | 任何潜在内核/模块 ABI 错位在出包前即被 CI 自动拦截，彻底杜绝把坏包刷进硬件 |
 
 ---
 
@@ -149,7 +149,7 @@ SSH 登录 AP 后直接执行内置只读巡检脚本：
 
 ## 五、想变成「完整路由版」或自定义功能？直接复制给 AI 的提示词
 
-很多朋友既想要本仓库已经修复好的 **Linux 6.18.66 + `mt76` + `hostapd` Wi-Fi 7 `POLL_STA` + 双温区 DTS + 8 项防变砖门禁**，又希望按自己家里的实际需求把它变成**完整主路由版**，或者在纯 AP 基础上加装 Argon 主题 / 多 AP 漫游 / 特定插件。
+很多朋友既想要本仓库已经修复好的 **Linux 6.18.68 + `mt76` + `hostapd` Wi-Fi 7 `POLL_STA` + 双温区/WDT DTS + 10 项防变砖门禁**，又希望按自己家里的实际需求把它变成**完整主路由版**，或者在纯 AP 基础上加装 Argon 主题 / 多 AP 漫游 / 特定插件。
 
 你可以直接 Fork 本仓库，把仓库交给 **Claude Code / Codex / Cursor / Antigravity** 等任意 AI 编程助手，**直接复制以下对应提示词即可让 AI 精准改造**（更多场景提示词见 [docs/ai-customization-prompts.md](docs/ai-customization-prompts.md)）：
 
@@ -161,7 +161,7 @@ SSH 登录 AP 后直接执行内置只读巡检脚本：
 
 请严格按以下要求操作：
 1. 必须完整保留且不得破坏以下底层修复与补丁：
-   - Linux 6.18.66 内核及 target/linux/airoha/dts/an7581.dtsi 双温区修复
+   - Linux 6.18.68 内核及 target/linux/airoha/dts/an7581.dtsi 双温区修复
    - target/linux/airoha/patches-6.18/915-clk-en7523-do-not-sleep-in-en7581-pcie-disable.patch
    - target/linux/airoha/patches-6.18/9999-15-net-airoha-report-unsupported-ppe-flow-stats.patch
    - package/network/services/hostapd/patches/998-* 与 999-*（Wi-Fi 7 单 wiphy POLL_STA 修复）
@@ -226,7 +226,7 @@ SSH 登录 AP 后直接执行内置只读巡检脚本：
 1. 点击本仓库右上角 **Fork** 到你自己的 GitHub 账号；
 2. 若需定制，直接在网页上编辑 `1710-pure-ap.config` 或 `files/` 下的对应部件；
 3. 打开你 Fork 仓库的 **Actions** 页签（首次需点击启用 Workflows）→ 选择 **`Build XR1710G Pure AP Firmware`** → 点击 **`Run workflow`**（选择 `pure-ap` 分支和 `1710-pure-ap.config`）；
-4. 工作流会自动完成隐私门禁扫描、依赖安装、全量编译、**8 项离线防变砖门禁检查** 与 SHA-256 计算；跑绿后在产物（Artifacts）或 Releases 直接下载 `*-gemtek_xr1710g-squashfs-sysupgrade.itb`。
+4. 工作流会自动完成隐私门禁扫描、依赖安装、全量编译、**10 项离线防变砖门禁检查** 与 SHA-256 计算；跑绿后在产物（Artifacts）或 Releases 直接下载 `*-gemtek_xr1710g-squashfs-sysupgrade.itb`。
 
 ### 3. 方式二：本地 Linux 一键清编（Ubuntu 22.04 / 24.04）
 ```bash
@@ -235,14 +235,14 @@ cd ImmortalWrt-XR1710G-Pure-AP
 bash scripts/pure-ap/build-local.sh
 ```
 > [!IMPORTANT]
-> **切勿在改动内核配置或内核补丁后做无清理增量编译！** OpenWrt 的 OOT 无线模块（`mac80211`/`mt76`）若未与 `vmlinux` 同批次重建，极易出现 `struct net_device` 偏移错位导致开机即 Oops。`build-local.sh` 默认自动清理内核与全部 OOT kmod 并在出包后运行 8 项 ABI 门禁。
+> **切勿在改动内核配置或内核补丁后做无清理增量编译！** OpenWrt 的 OOT 无线模块（`mac80211`/`mt76`）若未与 `vmlinux` 同批次重建，极易出现 `struct net_device` 偏移错位导致开机即 Oops。`build-local.sh` 默认自动清理内核与全部 OOT kmod 并在出包后运行 10 项 ABI 与 ucode 门禁。
 
 ---
 
-## 七、8 项离线防变砖门禁与刷后体检
+## 七、10 项离线防变砖门禁与刷后体检
 
 <p align="center">
-  <img src="docs/assets/zh/08-ci-8-gates-pipeline.png" alt="8 项离线防变砖门禁与 ARM64 net_device ABI 校验流水线" width="100%" />
+  <img src="docs/assets/zh/08-ci-8-gates-pipeline.png" alt="10 项离线防变砖门禁与 ARM64 net_device ABI 校验流水线" width="100%" />
 </p>
 
 每次本地编译（`build-local.sh`）与 GitHub Actions 云编译都会自动执行 [scripts/pure-ap/verify-gates.sh](scripts/pure-ap/verify-gates.sh)：
@@ -253,7 +253,9 @@ bash scripts/pure-ap/build-local.sh
 5. **Gate 5**：校验编译产出的 `an7581-xr1710g.dtb` 已包含 `cpu-die-thermal` 双温区；
 6. **Gate 6**：校验 `hostapd` `998`/`999` 补丁已实际编入活跃 `wpad` 源码；
 7. **Gate 7（核心）**：调用 ARM64 交叉工具链 `objdump` 自动反汇编 `vmlinux` 与 `cfg80211.ko`，精确断言 `offsetof(net_device, dev) + 88 == cfg80211 dev.parent`；
-8. **Gate 8**：校验 `cfg80211.ko` / `mt76.ko` / `mt7996e.ko` 三者 `vermagic` 100% 一致，且 `mt76.ko` 已编译进 `npu_enable` 模块参数。
+8. **Gate 8**：校验全部 `.ko` `vermagic` 100% 一致（`6.18.68`），`mt76.ko` 导出 `npu_enable`、`mt7996e.ko` 导出 `sr_scene_detect`，且确认无 `999z`；
+9. **Gate 9（`ucode` 跨包符号校验）**：静态扫描全部 22 个无线 `.uc` 脚本的 `import`/`export` 关系，确保 `hostapd.uc` 与 `wifi-scripts` 符号 0 缺失、0 未解析；
+10. **Gate 10（发版元信息与脚本权限）**：校验 `DISTRIB_REVISION` 非空、`/etc/sysupgrade.conf` 不含 ROM 脚本且全部 Pure AP 脚本保持 `0755` 可执行权限。
 
 ---
 
@@ -268,7 +270,7 @@ bash scripts/pure-ap/build-local.sh
 
 ### 上游固件与驱动主线
 - **[immortalwrt/immortalwrt](https://github.com/immortalwrt/immortalwrt)** / **[immortalwrt/luci](https://github.com/immortalwrt/luci)** / **[immortalwrt/packages](https://github.com/immortalwrt/packages)**
-- **[openwrt/openwrt](https://github.com/openwrt/openwrt)** — Linux 6.18.66 内核、`mac80211 7.2`、`hostapd 2026-08-07` 与上游 Airoha thermal 补丁来源
+- **[openwrt/openwrt](https://github.com/openwrt/openwrt)** — Linux 6.18.68 内核、`mac80211 7.2-r24`、`hostapd 2026-12-03-r5` 与上游 Airoha thermal 补丁来源
 - **[openwrt/mt76](https://github.com/openwrt/mt76)** — MediaTek MT7996 Wi-Fi 7 开源驱动
 
 ### 关键硬件移植与补丁贡献者

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Safe local build wrapper for XR1710G Pure L2 Bridge AP.
 # Always cleans kernel + OOT wireless kmods when --clean-kernel is passed (default)
-# to prevent struct net_device ABI drift, then runs all 8 offline anti-brick gates.
+# to prevent struct net_device ABI drift, then runs all 10 offline anti-brick gates.
 set -euo pipefail
 
 JOBS="${JOBS:-$(nproc)}"
@@ -27,6 +27,7 @@ if [[ "$CLEAN_KERNEL" == "1" ]]; then
   echo "=== [3/5] Clean kernel + OOT kmods (enforce uniform net_device ABI) ==="
   make \
     target/linux/clean \
+    package/base-files/clean \
     package/kernel/mac80211/clean \
     package/kernel/mt76/clean \
     package/kernel/gpio-button-hotplug/clean \
@@ -39,7 +40,7 @@ echo "=== [4/5] Download & compile world (-j${JOBS}) ==="
 make download -j"$JOBS"
 make -j"$JOBS" world
 
-echo "=== [5/5] Run 8-Gate Offline Anti-Brick Verification ==="
+echo "=== [5/5] Run 10-Gate Offline Anti-Brick Verification ==="
 bash scripts/pure-ap/verify-gates.sh "$(pwd)"
 
 echo "=== BUILD & GATES PASSED! Firmware artifacts: ==="

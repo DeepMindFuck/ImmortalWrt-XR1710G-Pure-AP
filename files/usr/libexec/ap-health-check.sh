@@ -46,7 +46,7 @@ echo "  4-Core Pipeline: rps_cpus(wan/lan2)=${RPS_WAN}/${RPS_LAN2} mt76-tx(cpu)=
 echo "  mt76.npu_enable=$(cat /sys/module/mt76/parameters/npu_enable 2>/dev/null || echo n/a) sr_scene_detect=$(cat /sys/module/mt7996e/parameters/sr_scene_detect 2>/dev/null || echo n/a)"
 
 echo "--- Wi-Fi Queues, SER & Stations ---"
-grep -E 'free pages|BCN Q' /sys/kernel/debug/ieee80211/phy0/mt76/hw-queues 2>/dev/null || true
+grep -E 'free pages|BCN Q' /sys/kernel/debug/ieee80211/phy0/mt76/ple_info /sys/kernel/debug/ieee80211/phy0/mt76/hw-queues 2>/dev/null || true
 grep -E 'SYS_RESET_COUNT|SER_STATUS|SER_PLE_ERR' /sys/kernel/debug/ieee80211/phy0/mt76/sys_recovery 2>/dev/null || true
 for dev in $(iw dev 2>/dev/null | awk '/Interface/{print $2}'); do
   cnt=$(iw dev "$dev" station dump 2>/dev/null | grep -c '^Station ' || true)

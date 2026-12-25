@@ -2,6 +2,28 @@
 
 All notable changes to the **XR1710G Pure AP** branch are documented here.
 
+## v6.18.68-ap-r1 (2026-12-25) — Linux 6.18.68, Full Wi-Fi 7 Stack Sync, WDT 28s/sysfs, `iwinfo` Multi-Radio Fix & 10-Gate CI
+
+### Kernel, Airoha Platform & DTSI
+- **Linux `6.18.66 → 6.18.68`** (deliberately skipping `6.18.69` to avoid TUN/ping regression): synced upstream `target/linux/generic` fixes (`mt7530 ATC/VTCR`, flowtable teardown, phylib IRQ recovery) while preserving and rebasing `675-07` and `744` Realtek SerDes re-apply.
+- **Airoha hardware & NPU hardening**:
+  - `200-watchdog-airoha-default-28s.patch` + `CONFIG_WATCHDOG_SYSFS=y` in `an7581/config-6.18` + `procd 001-watchdog-fallback-to-driver-timeout.patch`: eliminates both boot-time `WDT failed to set timeout 30s: Invalid argument` errors and exposes `/sys/class/watchdog/watchdog0/{identity,timeout,max_timeout,state}` (`28s / active`).
+  - `939-net-airoha-npu-validate-wlan-tx-bufid-reservation.patch` + `an7581-npu-wlan.dtsi`: expanded `npu-txbufid@90c00000` from `0x6800` to `0x10000` (`64 KiB`) and shifted `npu-ba` to `0x90c10000` (`2 MiB`) for zero-overlap consistency with `939`.
+  - `9999-14` (updated flow-stats tolerance), `9999-40` (`ethtool -S wan` 29 hardware GDM counters), `9999-44` (NPU mailbox serialization), `9999-45` (USXGMII renegotiation relink); retained `9999-16` (1024-entry QDMA RX `page_pool`).
+
+### Wi-Fi 7 Wireless Stack (`mac80211`, `mt76`, `hostapd`, `wifi-scripts`, `ucode`, `iw`, `iwinfo`)
+- **`mac80211 7.2-r20 → 7.2-r24`**: renamed custom subsys patches to unique `901/902/903` (zero prefix collision) alongside `999` EHT GI guard (`901` link STA capability limits, `902` retry-limit validation, `903` 2G VHT).
+- **`mt76/mt7996e 2026-11-27-r16 → 2026-12-17~8ff5a5a1`**: absorbs upstream native fixes (including 64-bit `Tx PER`, 16-bucket A-MPDU histogram, `npu_enable=0` DMA savings, L1 SER escalation, nokey drop & multicast PN checks, `ple_info`/`pse_info` split) plus curated `0080`/`914`/`9990`/`99991`/`999g`/`999h`/`999l`/`999m`/`999n` while retaining `127`/`128`/`133`/`134`/`9993`/`9995`/`9996`/`9997(npu_enable)`. Explicitly excludes `999z` (PPDU 650µs cap) and drops dead `110-mt7915`.
+- **`hostapd 2026-08-07 → 2026-12-03~96e58eab-r5`** lockstep-synced with **`wifi-scripts 1.0-r7` + `ucode 2026-12-13` + `iw 6.17-r3` + `iwinfo 2026-12-16`**:
+  - Removes `050-Fix-OpenWrt-13156` (cross-radio unauthenticated deauth/disassoc DoS); rebases `998` + `999` (`POLL_STA 10/10` sub-millisecond across 5 GHz & 2.4 GHz).
+  - Ports `iwinfo` `998-fix-multi-radio-scan.patch` & `999-fix-txpower-list.patch` so `ubus call iwinfo info` on `radio1`/`radio2` never falls back to 2.4 GHz `ch11`.
+
+### Security, Core Userspace & Runtime Hygiene
+- Upgraded 16 core/security packages cleanly from `immortalwrt/master`: **`libopenssl3 3.5.10-r1`** (13 CVEs), **`ca-bundle 20261130-r1`**, **`mtd 30`**, **`procd 2026-12-14`**, **`dropbear 2026.95-r2`**, **`mbedtls 3.6.8-r2`**, **`busybox 1.38.0-r8`** (keeping `renice`), **`netifd 2026-12-12`**, **`uhttpd 2026-11-05-r2`**, **`ubox 2026-12-12`**, **`libubox 2026-11-27`**, **`fstools 2026-11-28`**, **`uci 2026-03-12`**, **`libustream-openssl 2026-12-16`**, **`libuclient 2026-12-14`**, and **`apk-openssl 3.0.10`**.
+- **Runtime hardening**: fixed `files/usr/libexec/ap-irq-rps.sh` BusyBox `renice -n -10` → idempotent **`renice -10`**; updated `ap-health-check.sh` for `ple_info` with `hw-queues` fallback; restored `net.core.rmem_default=524288` & `wmem_default=524288` in `files/etc/sysctl.conf`; converged `files/etc/sysupgrade.conf` to pure config paths only (`/etc/crontabs/`, `/etc/config/wireless`) so ROM scripts are never shadowed on upgrade; disabled unused `radius` in `99-pure-ap-services`.
+- **Upgraded CI to 10-Gate Offline Anti-Brick Verification (`scripts/pure-ap/verify-gates.sh`)**: added **Gate 9** (22-file static `ucode` `import`/`export` cross-package parity preventing `hostapd.uc`/`common.uc` desync) and **Gate 10** (`DISTRIB_REVISION` & `0755` executable-bit integrity), plus DTB `npu-txbufid 0x10000`, `CONFIG_WATCHDOG_SYSFS=y`, `iwinfo 998+999`, and `procd` WDT fallback assertions.
+- **Hardware verification**: `152` packages, `44/44` `.ko` uniform `6.18.68` vermagic, ARM64 `net_device` ABI `0x558+88==#1456`, `UC_MISSING=0`, dual-band `POLL_STA 10/10 (0ms)`, 4-stream LAN `1,249–1,389 Mbps DL / 1,218–1,341 Mbps UL` at `0.52%–0.73%` TX retry rate, `0` QDMA starvation / `0` L1 SER / `0` Oops / `0` boot WDT errors.
+
 ## v6.18.66-ap-r4 (2026-12-14) — Airoha QDMA RX `page_pool` Starvation Fix, 64-Bit `Tx PER` Overflow Fix & BusyBox `renice`
 
 ### Kernel & `mt76`/`mt7996` Root-Cause Fixes

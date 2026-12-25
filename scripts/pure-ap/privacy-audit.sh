@@ -29,6 +29,8 @@ if [[ -n "$CHANGED_FILES" ]]; then
   while IFS= read -r f; do
     [[ -f "$f" ]] || continue
     [[ "$f" == "scripts/pure-ap/privacy-audit.sh" ]] && continue
+    # Upstream OpenWrt mbedtls patch header quotes an upstream GCC log path (/home/db/owrt/)
+    [[ "$f" == "package/libs/mbedtls/patches/102-fix-arm32-build-error-against-GCC-15.3.patch" ]] && continue
     hit=$(grep -InE "$SECRET_PATTERN|$LOCAL_PATH_PATTERN|$STRAY_DONATION_PATTERN" "$f" || true)
     if [[ "$f" == files/* ]]; then
       whit=$(grep -IniE "$WIFI_CRED_PATTERN" "$f" || true)

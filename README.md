@@ -9,7 +9,7 @@
 <p align="center">
   <a href="https://github.com/DeepMindFuck/ImmortalWrt-XR1710G-Pure-AP/actions/workflows/build-pure-ap.yml"><img src="https://img.shields.io/github/actions/workflow/status/DeepMindFuck/ImmortalWrt-XR1710G-Pure-AP/build-pure-ap.yml?branch=pure-ap&label=Build%20Pure%20AP" alt="Build Pure AP" /></a>
   <a href="https://github.com/naoki66/ImmortalWrt-for-Gemtek-brightspeed"><img src="https://img.shields.io/badge/base-naoki66%2FImmortalWrt--for--Gemtek--brightspeed-blue" alt="Base Fork" /></a>
-  <a href="https://www.kernel.org/"><img src="https://img.shields.io/badge/Linux-6.18.66-red" alt="Linux 6.18.66" /></a>
+  <a href="https://www.kernel.org/"><img src="https://img.shields.io/badge/Linux-6.18.68-red" alt="Linux 6.18.68" /></a>
   <img src="https://img.shields.io/badge/MT7996-Wi--Fi%207%20%2B%20Dual%2010G-orange" alt="MT7996 Wi-Fi 7 + Dual 10G" />
   <img src="https://img.shields.io/badge/SoC-Airoha%20AN7581-informational" alt="SoC Airoha AN7581" />
   <a href="https://spdx.org/licenses/GPL-2.0-only.html"><img src="https://img.shields.io/badge/License-GPL--2.0--only-green" alt="GPL-2.0-only" /></a>
@@ -19,7 +19,7 @@
 
 > **`pure-ap`** is a long-term maintained branch forked from [naoki66/ImmortalWrt-for-Gemtek-brightspeed](https://github.com/naoki66/ImmortalWrt-for-Gemtek-brightspeed), engineered specifically for the **Brightspeed / Gemtek XR1710G** (Airoha AN7581 quad-core ARM Cortex-A53 · 2 GiB RAM · MediaTek MT7996 BE19000 tri-band Wi-Fi 7 · Dual 10G USXGMII + Dual 1G RJ45).
 >
-> Building directly on upstream open-source work, this branch upgrades the kernel and wireless stack to **`Linux 6.18.66` + `mac80211 7.2-r20` + `mt76 2026-11-27-r16` (+30 upstream fixes + 64-bit `Tx PER` fix) + Airoha QDMA RX `page_pool` fix + `hostapd 2026-08-07`**, resolves 10 deep hardware/driver defects (including upstream `hostapd` single-wiphy 5 GHz `POLL_STA` silent drops, missing AN7581 `cpu-die-thermal` zone, 5 GHz PA saturation, high-throughput `RT throttling`, and incremental-build `net_device` ABI mismatches), and delivers a **152-package, 4-port all-bridged, zero-bloat Layer-2 Access Point firmware** hardened for 24×7 unattended operation.
+> Building directly on upstream open-source work, this branch upgrades the kernel and wireless stack to **`Linux 6.18.68` + `mac80211 7.2-r24` + `mt76/mt7996e 2026-12-17` + `hostapd 2026-12-03-r5` + `wifi-scripts 1.0-r7` + `ucode 2026-12-13` + `iwinfo 2026-12-16` (`998+999`) + Airoha QDMA RX `page_pool` / WDT 28s+sysfs / `ethtool -S` 29 counters + `libopenssl3 3.5.10`**, resolves 10 deep hardware/driver defects (including upstream `hostapd` single-wiphy 5 GHz `POLL_STA` silent drops, missing AN7581 `cpu-die-thermal` zone, 5 GHz PA saturation, high-throughput `RT throttling`, and incremental-build `net_device` ABI mismatches), and delivers a **152-package, 4-port all-bridged, zero-bloat Layer-2 Access Point firmware** hardened for 24×7 unattended operation.
 
 ---
 
@@ -31,7 +31,7 @@
 - [4. 3-Minute Quickstart & 5 GHz PA Sweet-Spot Tuning](#4-3-minute-quickstart--5-ghz-pa-sweet-spot-tuning)
 - [5. Want a Full Main Router or Custom Build? Ready-to-Paste AI Prompts](#5-want-a-full-main-router-or-custom-build-ready-to-paste-ai-prompts)
 - [6. Modular Component Map & Build Guide (Cloud / Local)](#6-modular-component-map--build-guide-cloud--local)
-- [7. 8-Gate Offline Anti-Brick & ARM64 ABI Verification](#7-8-gate-offline-anti-brick--arm64-abi-verification)
+- [7. 10-Gate Offline Anti-Brick, ARM64 ABI & ucode Verification](#7-10-gate-offline-anti-brick-arm64-abi--ucode-verification)
 - [8. Upstream Attribution & License](#8-upstream-attribution--license)
 
 ---
@@ -59,7 +59,7 @@ Compared with cramming PPPoE dialing, NAT, firewalling, DNS/AdBlock, VPN/proxy s
 | :--- | :--- | :--- |
 | **Installed Packages** | 290+ packages (firewall / DHCP / PPP / proxy / plugins) | **~152 packages** (zero L3 routing, zero PON, zero bloat) |
 | **Default Port Layout** | Split `wan` + `lan2–4`, DHCP server enabled (conflict risk) | **All 4 ports bridged into `br-lan`** + DHCP management client |
-| **Kernel & Wi-Fi Stack** | Linux 6.18.60 (upstream base `475b6b67`) | **Linux 6.18.66 + mac80211 7.2 + mt76 2026-11-27 + hostapd 2026-08-07** |
+| **Kernel & Wi-Fi Stack** | Linux 6.18.60 (upstream base `475b6b67`) | **Linux 6.18.68 + mac80211 7.2-r24 + mt76 2026-12-17 + hostapd 2026-12-03-r5 + wifi-scripts 1.0-r7 + openssl 3.5.10** |
 | **5 GHz `POLL_STA` Probing** | Upstream single-wiphy `drv->ctx` bug (`0/5` silent drops) | **`10/10` sub-millisecond `AP-STA-POLL-OK` on 2.4G & 5G** |
 | **Dual CPU Thermal Zones** | Missing `cpu-die-thermal` (`airoha-thermal` probe `-2` on 6.18) | **Both `cpu-thermal` + `cpu-die-thermal` active & verified** |
 | **IRQ & Forwarding Pipeline** | `airoha_eth.0` & `mt7996e` collide on CPU0 (`RT throttling`) | **4-core lock-free pipeline (`CPU0–3` pinned, 10G `wan` IRQ isolated, 1.43 Gbps LAN / 1.34 Gbps WAN, 0 throttling)** |
@@ -96,7 +96,7 @@ Layered cleanly on top of [naoki66/ImmortalWrt-for-Gemtek-brightspeed](https://g
 | **7** | **PCIe atomic-context sleep, `reg_lock` panic, & warm-reboot hang** | Integrated `clk-en7523` patch `915` (drops atomic `usleep_range`), `mt76` patches `126/127/128/133/134` (`reg_lock` irqsave, NPU RX refill, SER recovery, DMA quiesce on reboot, 5s MIB deadline), and `mac80211` `999` (invalid EHT GI guard) | Clean, repeatable **~35-second warm reboots** with zero SError panics or DMA hangs |
 | **8** | **Misleading `0` PPE flow-stats counter** | Integrated `target/linux/airoha/patches-6.18/9999-15` reporting `flow_stats: unsupported by firmware (n/a)` when EN7581 MT7996 firmware lacks `PPE_FUNC_SET_WAIT_FLOW_STATS_SETUP` | Accurate diagnostics instead of false-zero counters |
 | **9** | **Sysupgrade overwriting Wi-Fi config & missing-theme LuCI crash** | Fixed `03_wireless` to skip overwriting existing `wireless.radio0` config across sysupgrade; added `99-pure-ap-services` to fall back cleanly to `/luci-static/bootstrap` and guard `wpad`/`fan` | Config-preserving upgrades retain every radio setting; LuCI never white-screens |
-| **10** | **Silent brick from incremental `vmlinux`/`.ko` ABI drift** | Built `scripts/pure-ap/verify-gates.sh` 8-gate offline suite with **ARM64 `objdump` disassembly asserting `offsetof(net_device, dev) + 88 == cfg80211.ko dev.parent`** in every CI and local build | Catches any struct-offset ABI mismatch before an `.itb` can ever leave the build machine |
+| **10** | **Silent brick from incremental `vmlinux`/`.ko` ABI drift** | Built `scripts/pure-ap/verify-gates.sh` 10-gate offline suite with **ARM64 `objdump` disassembly asserting `offsetof(net_device, dev) + 88 == cfg80211.ko dev.parent`** in every CI and local build | Catches any struct-offset ABI mismatch before an `.itb` can ever leave the build machine |
 
 ---
 
@@ -149,7 +149,7 @@ Inspects kernel Oops/SER counters, dual thermal zones, PWM fan RPM, hardware wat
 
 ## 5. Want a Full Main Router or Custom Build? Ready-to-Paste AI Prompts
 
-Want to keep all of our **Linux 6.18.66 + `mt76` + `hostapd` Wi-Fi 7 `POLL_STA` + Dual-Thermal DTS + 8-Gate ABI CI fixes**, while converting the firmware into a **Full Main Router** or adding custom packages (Argon theme, `dawn` 802.11k/v/r roaming, `iperf3`, etc.)?
+Want to keep all of our **Linux 6.18.68 + `mt76` + `hostapd` Wi-Fi 7 `POLL_STA` + Dual-Thermal/WDT DTS + 10-Gate ABI & ucode CI fixes**, while converting the firmware into a **Full Main Router** or adding custom packages (Argon theme, `dawn` 802.11k/v/r roaming, `iperf3`, etc.)?
 
 Fork this repository, open it in **Claude Code / Codex / Cursor / Antigravity**, and paste one of the prompts below (additional recipes in [docs/ai-customization-prompts.md](docs/ai-customization-prompts.md)):
 
@@ -162,7 +162,7 @@ stability fixes.
 
 Follow these requirements strictly:
 1. Preserve every low-level fix intact (do NOT revert or drop):
-   - Linux 6.18.66 kernel and target/linux/airoha/dts/an7581.dtsi dual thermal zones
+   - Linux 6.18.68 kernel and target/linux/airoha/dts/an7581.dtsi dual thermal zones
    - target/linux/airoha/patches-6.18/915-clk-en7523-do-not-sleep-in-en7581-pcie-disable.patch
    - target/linux/airoha/patches-6.18/9999-15-net-airoha-report-unsupported-ppe-flow-stats.patch
    - package/network/services/hostapd/patches/998-* and 999-* (Wi-Fi 7 single-wiphy POLL_STA fix)
@@ -238,7 +238,7 @@ Edit the exact component you want without digging through the entire OpenWrt tre
 1. Click **Fork** in the top-right corner of this repository.
 2. Optionally edit `1710-pure-ap.config` or files under `files/` directly in the GitHub UI.
 3. Open **Actions** → **`Build XR1710G Pure AP Firmware`** → **`Run workflow`** (`branch: pure-ap`, `config_seed: 1710-pure-ap.config`).
-4. The workflow runs `privacy-audit.sh`, performs a clean build, executes **all 8 offline anti-brick gates**, generates SHA-256 checksums, and uploads `*-gemtek_xr1710g-squashfs-sysupgrade.itb` to Artifacts (or publishes a Release).
+4. The workflow runs `privacy-audit.sh`, performs a clean build, executes **all 10 offline anti-brick gates**, generates SHA-256 checksums, and uploads `*-gemtek_xr1710g-squashfs-sysupgrade.itb` to Artifacts (or publishes a Release).
 
 ### 3. Option B: Local Linux Clean Build (Ubuntu 22.04 / 24.04)
 ```bash
@@ -247,11 +247,11 @@ cd ImmortalWrt-XR1710G-Pure-AP
 bash scripts/pure-ap/build-local.sh
 ```
 > [!IMPORTANT]
-> **Never run an uncleaned incremental build after changing kernel configs or kernel patches!** Out-of-tree wireless modules (`mac80211`/`mt76`) compiled against a stale `vmlinux` can suffer `struct net_device` offset drift and Oops on boot. `build-local.sh` automatically cleans the kernel and all OOT kmods and enforces all 8 ABI gates before exiting.
+> **Never run an uncleaned incremental build after changing kernel configs or kernel patches!** Out-of-tree wireless modules (`mac80211`/`mt76`) compiled against a stale `vmlinux` can suffer `struct net_device` offset drift and Oops on boot. `build-local.sh` automatically cleans the kernel and all OOT kmods and enforces all 10 ABI & ucode gates before exiting.
 
 ---
 
-## 7. 8-Gate Offline Anti-Brick & ARM64 ABI Verification
+## 7. 10-Gate Offline Anti-Brick, ARM64 ABI & ucode Verification
 
 <p align="center">
   <img src="docs/assets/en/08-ci-8-gates-pipeline.png" alt="8-Gate Offline Anti-Brick and ARM64 net_device ABI Verification Pipeline" width="100%" />
@@ -266,7 +266,9 @@ Both `scripts/pure-ap/build-local.sh` and GitHub Actions automatically run [scri
 5. **Gate 5 (Dual Thermal DTB)**: Confirms `cpu-die-thermal` is compiled into `an7581-xr1710g.dtb` and `#thermal-sensor-cells = <1>` is present.
 6. **Gate 6 (`hostapd` 998/999)**: Verifies patches `998`/`999` are applied in the active compiled `wpad` source tree.
 7. **Gate 7 (ARM64 `objdump` ABI Proof — Critical)**: Disassembles `vmlinux` and `cfg80211.ko` with the ARM64 cross-toolchain and asserts `offsetof(net_device, dev) + 88 == cfg80211 dev.parent`.
-8. **Gate 8 (OOT `vermagic` & `mt76.npu_enable`)**: Confirms identical `vermagic` across `cfg80211.ko`, `mt76.ko`, and `mt7996e.ko`, and verifies `mt76.npu_enable` is compiled into `mt76.ko`.
+8. **Gate 8 (OOT `vermagic` & `mt76` Params)**: Confirms identical `vermagic` across all `.ko` modules (`6.18.68`), verifies `mt76.npu_enable` & `mt7996e.sr_scene_detect`, and ensures `999z` is absent.
+9. **Gate 9 (`ucode` Wireless Import/Export Parity)**: Statically scans all 22 `.uc` wireless scripts across `hostapd`, `wifi-scripts`, and `netifd` to guarantee 0 missing modules and 0 unresolved exports (preventing silent no-Wi-Fi boots on lockstep upgrades).
+10. **Gate 10 (Release Metadata & Script Modes)**: Verifies non-empty `DISTRIB_REVISION`, clean 2-line `sysupgrade.conf` (no ROM scripts), and `0755` executable permissions on all Pure AP runtime scripts.
 
 ---
 
@@ -281,7 +283,7 @@ This project stands on the shoulders of the open-source networking and kernel co
 
 ### Core Firmware & Driver Upstreams
 - **[immortalwrt/immortalwrt](https://github.com/immortalwrt/immortalwrt)** / **[immortalwrt/luci](https://github.com/immortalwrt/luci)** / **[immortalwrt/packages](https://github.com/immortalwrt/packages)**
-- **[openwrt/openwrt](https://github.com/openwrt/openwrt)** — Linux 6.18.66 kernel, `mac80211 7.2`, `hostapd 2026-08-07`, and Airoha thermal regmap driver patches
+- **[openwrt/openwrt](https://github.com/openwrt/openwrt)** — Linux 6.18.68 kernel, `mac80211 7.2-r24`, `hostapd 2026-12-03-r5`, and Airoha thermal regmap driver patches
 - **[openwrt/mt76](https://github.com/openwrt/mt76)** — MediaTek MT7996 Wi-Fi 7 open-source driver
 
 ### Hardware Porting & Patch Contributors

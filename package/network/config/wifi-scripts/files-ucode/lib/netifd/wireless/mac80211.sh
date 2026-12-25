@@ -8,6 +8,7 @@ import * as supplicant from 'wifi.supplicant';
 import * as hostapd from 'wifi.hostapd';
 import * as netifd from 'wifi.netifd';
 import * as iface from 'wifi.iface';
+import * as txq from 'wifi.txq';
 import { find_phy } from 'wifi.utils';
 import * as nl80211 from 'nl80211';
 import * as fs from 'fs';
@@ -96,7 +97,7 @@ function setup_phy(phy, config, data) {
 	});
 
 	if (config.txpower != null)
-		config.txpower = 'fixed ' + int(config.txpower) * 100;
+		config.txpower = 'fixed ' + config.txpower + '00';
 	else
 		config.txpower = 'auto';
 
@@ -106,14 +107,14 @@ function setup_phy(phy, config, data) {
 		system(`iw phy ${phy} set antenna ${config.txantenna} ${config.rxantenna} >/dev/null 2>&1`);
 	}
 	system(`iw phy ${phy} set distance ${config.distance} >/dev/null 2>&1`);
-	// Multi-radio wiphys: netifd sets the power per interface (wireless-device.uc).
-	if (config.radio == null || config.radio < 0)
-		system(`iw phy ${phy} set txpower ${config.txpower}`);
+	system(`iw phy ${phy} set txpower ${config.txpower}`);
 
 	if (config.frag)
 		system(`iw phy ${phy} set frag ${config.frag}`);
 	if (config.rts)
 		system(`iw phy ${phy} set rts ${config.rts}`);
+
+	txq.setup(phy, config);
 }
 
 function iw_htmode(config) {
@@ -280,7 +281,7 @@ function setup() {
 		config_add(config, "freq", data.config.frequency);
 		config_add(config, "htmode", iw_htmode(data.config));
 		if (mode != "monitor") {
-			let basic_rate_list = v.config.basic_rate ?? data.config.basic_rate;
+			let basic_rate_list = v.config.basic_rate ?? data.config.basic_rates;
 			config_add(config, "basic-rates", supplicant.ratelist(basic_rate_list));
 			config_add(config, "mcast-rate", supplicant.ratestr(v.config.mcast_rate));
 			config_add(config, "beacon-interval", data.config.beacon_int);
@@ -330,6 +331,7 @@ function teardown() {
 	log(`Tearing down ${data.data.phy}`);
 
 	reset_config(data.data.phy, data.data.radio);
+	txq.teardown(data.data.phy, data.data.radio);
 
 	return 0;
 }
