@@ -22,7 +22,7 @@ on:
           - prerelease
           - release
       release_tag:
-        description: 'Custom release tag (optional, e.g. v6.18.66-ap-r1)'
+        description: 'Custom release tag (optional, e.g. v6.18.68-ap-r1)'
         required: false
         default: ''
       release_notes:
@@ -63,7 +63,7 @@ jobs:
             release_tag="${GITHUB_REF_NAME}"
           fi
           if [[ -z "$release_tag" ]]; then
-            release_tag="v6.18.66-ap-${build_date}-${repo_commit}"
+            release_tag="v6.18.68-ap-${build_date}-${repo_commit}"
           fi
           echo "date=$build_date" >> "$GITHUB_OUTPUT"
           echo "commit=$repo_commit" >> "$GITHUB_OUTPUT"
@@ -140,7 +140,7 @@ jobs:
             echo "Failure occurred before download.log/build.log was created; see earlier step logs above."
           fi
 
-      - name: Run 8-Gate Offline Anti-Brick Verification
+      - name: Run 10-Gate Offline Anti-Brick Verification
         if: steps.meta.outputs.config_seed == '1710-pure-ap.config'
         run: |
           set -o pipefail
@@ -180,7 +180,7 @@ jobs:
           {
             echo "## Gemtek / Brightspeed XR1710G — Pure L2 Bridge AP Edition (${{ steps.meta.outputs.release_tag }})"
             echo ""
-            echo "- **Kernel & Wi-Fi 7 Stack**: Linux 6.18.66 + mac80211 7.2-r20 + mt76 2026-11-27-r16 (+30 upstream fixes + 64-bit Tx PER fix) + airoha_eth QDMA RX page_pool fix + BusyBox renice + hostapd 2026-08-07 (with Wi-Fi 7 single-wiphy \`POLL_STA\` \`bss->ctx\` fix)"
+            echo "- **Kernel & Wi-Fi 7 Stack**: Linux 6.18.68 + mac80211 7.2-r24 + mt76/mt7996e 2026-12-17 + hostapd 2026-12-03-r5 (no 050 DoS, with Wi-Fi 7 single-wiphy \`POLL_STA\` \`998+999\`) + wifi-scripts 1.0-r7 + ucode 2026-12-13 + iw 6.17-r3 + iwinfo 2026-12-16 (\`998+999\` multi-radio fix) + Airoha WDT 28s/sysfs & procd 2026-12-14 EINVAL fallback + libopenssl3 3.5.10 / ca-bundle 20261130 / mtd 30 / dropbear 2026.95 / mbedtls 3.6.8"
             echo "- **Config Seed**: \`${{ steps.meta.outputs.config_seed }}\` (4-port all-bridged \`wan+lan2+lan3+lan4\`, 4-core lock-free IRQ/RPS pipeline with 10G \`wan\` IRQ isolation, default DHCPv4/v6 management IP, zero routing/PON bloat)"
             echo "- **Hardware Warning**: For **XR1710G stock U-Boot + chainloader** layout ONLY. Do NOT flash onto XG2010G, Nokia XG-040G, or unfinished UBI layouts."
             if [[ -n "$EXTRA_NOTES" ]]; then
@@ -189,7 +189,7 @@ jobs:
               echo "$EXTRA_NOTES"
             fi
             echo ""
-            echo "### 8-Gate Offline Anti-Brick & ARM64 ABI Verification"
+            echo "### 10-Gate Offline Anti-Brick, ARM64 ABI & ucode Verification"
             echo '```text'
             cat verify-gates.log 2>/dev/null || echo "N/A"
             echo '```'
