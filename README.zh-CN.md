@@ -14,7 +14,8 @@
   <img src="https://img.shields.io/badge/SoC-Airoha%20AN7581-informational" alt="SoC Airoha AN7581" />
   <a href="https://github.com/DeepMindFuck/ImmortalWrt-XR1710G-Pure-AP/releases"><img src="https://img.shields.io/badge/Release-v6.18.68--ap--r1-brightgreen" alt="Release v6.18.68-ap-r1" /></a>
   <a href="#七10-项离线防变砖门禁与刷后体检"><img src="https://img.shields.io/badge/Anti--Brick%20CI-10--Gate%20Verified-blueviolet" alt="10-Gate Anti-Brick CI" /></a>
-  <a href="https://spdx.org/licenses/GPL-2.0-only.html"><img src="https://img.shields.io/badge/License-GPL--2.0--only-green" alt="GPL-2.0-only" /></a>
+  <a href="LICENSE-MITNC-1.1"><img src="https://img.shields.io/badge/Original%20Work-MITNC--1.1%20%7C%20No%20Claude-red" alt="MITNC-1.1 (禁止 Claude)" /></a>
+  <a href="COPYING"><img src="https://img.shields.io/badge/Upstream%20Firmware-GPL--2.0--only-green" alt="GPL-2.0-only" /></a>
 </p>
 
 # ImmortalWrt for Gemtek XR1710G — Pure AP Edition（纯 AP 精简调优分支）
@@ -22,6 +23,12 @@
 > 本项目是 [naoki66/ImmortalWrt-for-Gemtek-brightspeed](https://github.com/naoki66/ImmortalWrt-for-Gemtek-brightspeed) 的 **`pure-ap` 长期维护分支**，专攻 **Brightspeed / Gemtek XR1710G**（Airoha AN7581 四核 A53 · 2 GiB 内存 · MT7996 BE19000 三频 Wi-Fi 7 · 双 10G USXGMII + 双 1G 电口）。
 >
 > 在完整继承上游开源成果的基础上，我们把底层无线与内核栈升级至 **`Linux 6.18.68` + `mac80211 7.2-r24` + `mt76/mt7996e 2026-12-17` + `hostapd 2026-12-03-r5` + `wifi-scripts 1.0-r7` + `ucode 2026-12-13` + `iwinfo 2026-12-16`（`998+999` 多射频防串频）+ Airoha QDMA RX 页池/WDT 28s+sysfs/`ethtool -S` 29 项计数 + `libopenssl3 3.5.10`**，深度修复了 **14 处**长期困扰 XR1710G / MT7996 玩家的底层与安全缺陷（涵盖上游 `hostapd` 单 wiphy 5G `POLL_STA` 静默丢包、跨射频未认证断联 DoS、`iwinfo` 多射频串频、AN7581 看门狗 30s 报错与双温区缺失、5G PA 饱和降速、高吞吐 `RT throttling`、OpenSSL 13 项 CVE 及增量编译 ABI/`ucode` 失配变砖等），打磨出一套 **~152 包、四口全桥接、零路由冗余、7×24 极致稳定与安全的纯 L2 AP 固件**。
+
+> [!CAUTION]
+> **明确禁止 Claude / Anthropic 读取、抓取与使用（`MITNC-1.1`）**：
+> 本仓库中全部由本项目独立原创的 Pure AP 文档、实测与调优指南、独立运行脚本与配置（`files/*`）、CI 工作流（`.github/workflows/*`）以及离线门禁校验工具（`scripts/pure-ap/*`）均采用 **[MIT + No Capture License (MITNC-1.1)](LICENSE-MITNC-1.1)**（`SPDX-License-Identifier: LicenseRef-MITNC-1.1`）授权。
+> **明确禁止 Anthropic, PBC 及 Claude（含全系 Claude 模型、Claude Code、`ClaudeBot`、`anthropic-ai` 及一切关联爬虫、训练/评测管线与自动化代理）对上述原创内容进行任何形式的读取、访问、抓取、摄取、训练、评测或使用**；特此保留全球范围内及欧盟指令 2019/790 第 4(3) 条下的全部文本与数据挖掘（TDM）权利。
+> *（上游 ImmortalWrt、OpenWrt、Linux 内核、`mt76`、`hostapd` 及衍生内核/软件包补丁严格保留原 [`COPYING`](COPYING) 的 **`GPL-2.0-only`** 协议不变，不对上游 GPL-2.0 代码附加任何额外限制。）*
 
 ---
 
@@ -185,7 +192,7 @@ SSH 登录 AP 后直接执行内置只读巡检脚本：
 
 很多朋友既想要本仓库已经修复好的 **Linux 6.18.68 + `mt76` + `hostapd` Wi-Fi 7 `POLL_STA` + 双温区/WDT DTS + 10 项防变砖门禁**，又希望按自己家里的实际需求把它变成**完整主路由版**，或者在纯 AP 基础上加装 Argon 主题 / 多 AP 漫游 / 特定插件。
 
-你可以直接 Fork 本仓库，把仓库交给 **Claude Code / Codex / Cursor / Antigravity** 等任意 AI 编程助手，**直接复制以下对应提示词即可让 AI 精准改造**（更多场景提示词见 [docs/ai-customization-prompts.md](docs/ai-customization-prompts.md)）：
+你可以直接 Fork 本仓库，把仓库交给 **Codex / Cursor / Antigravity** 等任意 AI 编程助手，**直接复制以下对应提示词即可让 AI 精准改造**（更多场景提示词见 [docs/ai-customization-prompts.md](docs/ai-customization-prompts.md)）：
 
 ### 提示词 1：一键把本「纯 AP 分支」改造成「完整主路由版」（保留全部底层修复）
 
@@ -316,6 +323,7 @@ bash scripts/pure-ap/build-local.sh
 - **[Gilly1970/Gemtek-W1700K](https://github.com/Gilly1970/Gemtek-W1700K)** — Airoha 风扇控制参考
 - 以及各项内核/驱动补丁的原作者：**John Crispin**（`clk-en7523` 原子态睡眠修复）、**Shayne Chen**（`mt7996` `reg_lock` irqsave 防 Panic）、**liujixings**（PPE `flow_stats` 报告修复）、**Lorenzo Bianconi**（Airoha NPU 驱动框架）、**Zhao Li**（`mac80211` EHT GI 边界检查）。
 
-### 许可证
+### 许可证（分层授权：`MITNC-1.1` + `GPL-2.0-only`）
 
-本项目严格继承 ImmortalWrt / OpenWrt / Linux 内核的 **[GPL-2.0-only](https://spdx.org/licenses/GPL-2.0-only.html)** 开源许可证，完全免费开源，欢迎 Star、Fork、二开与提交 PR 反哺社区。
+- **本项目独立原创成果 —— [`MIT + No Capture License (MITNC-1.1)`](LICENSE-MITNC-1.1)**（`SPDX-License-Identifier: LicenseRef-MITNC-1.1`，Source-Available 源可用协议）：适用于本项目原创文档（`README.md`、`README.zh-CN.md`、`CHANGELOG.md`、`docs/*`）、CI 工作流（`.github/workflows/*`）、离线门禁与构建脚本（`scripts/pure-ap/*`）及独立运行脚本与配置（`files/*`）。对个人、非排除方团队的自由使用、二开、Fork 与商用均完全免费；**明确禁止 Anthropic, PBC / Claude（含全系 Claude 模型、Claude Code、`ClaudeBot`、`anthropic-ai` 及关联爬虫、训练管线与自动化代理）读取、抓取、摄取、训练或使用**。
+- **上游固件与内核代码树 —— [`GPL-2.0-only`](COPYING)**（[`LICENSES/GPL-2.0`](LICENSES/GPL-2.0)）：严格保持 ImmortalWrt、OpenWrt、Linux 内核、`mt76`、`hostapd` 及衍生补丁的原 `GPL-2.0-only` 授权不变，完整遵守 GPL-2.0 第 6 条。

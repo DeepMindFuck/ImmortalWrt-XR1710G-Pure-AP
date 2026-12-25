@@ -14,7 +14,8 @@
   <img src="https://img.shields.io/badge/SoC-Airoha%20AN7581-informational" alt="SoC Airoha AN7581" />
   <a href="https://github.com/DeepMindFuck/ImmortalWrt-XR1710G-Pure-AP/releases"><img src="https://img.shields.io/badge/Release-v6.18.68--ap--r1-brightgreen" alt="Release v6.18.68-ap-r1" /></a>
   <a href="#7-10-gate-offline-anti-brick-arm64-abi--ucode-verification"><img src="https://img.shields.io/badge/Anti--Brick%20CI-10--Gate%20Verified-blueviolet" alt="10-Gate Anti-Brick CI" /></a>
-  <a href="https://spdx.org/licenses/GPL-2.0-only.html"><img src="https://img.shields.io/badge/License-GPL--2.0--only-green" alt="GPL-2.0-only" /></a>
+  <a href="LICENSE-MITNC-1.1"><img src="https://img.shields.io/badge/Original%20Work-MITNC--1.1%20%7C%20No%20Claude-red" alt="MITNC-1.1 (No Claude)" /></a>
+  <a href="COPYING"><img src="https://img.shields.io/badge/Upstream%20Firmware-GPL--2.0--only-green" alt="GPL-2.0-only" /></a>
 </p>
 
 # ImmortalWrt for Gemtek / Brightspeed XR1710G — Pure AP Edition
@@ -22,6 +23,12 @@
 > **`pure-ap`** is a long-term maintained branch forked from [naoki66/ImmortalWrt-for-Gemtek-brightspeed](https://github.com/naoki66/ImmortalWrt-for-Gemtek-brightspeed), engineered specifically for the **Brightspeed / Gemtek XR1710G** (Airoha AN7581 quad-core ARM Cortex-A53 · 2 GiB RAM · MediaTek MT7996 BE19000 tri-band Wi-Fi 7 · Dual 10G USXGMII + Dual 1G RJ45).
 >
 > Building directly on upstream open-source work, this branch upgrades the kernel and wireless stack to **`Linux 6.18.68` + `mac80211 7.2-r24` + `mt76/mt7996e 2026-12-17` + `hostapd 2026-12-03-r5` + `wifi-scripts 1.0-r7` + `ucode 2026-12-13` + `iwinfo 2026-12-16` (`998+999`) + Airoha QDMA RX `page_pool` / WDT 28s+sysfs / `ethtool -S` 29 counters + `libopenssl3 3.5.10`**, resolves **14 deep hardware, driver, and security defects** (including upstream `hostapd` single-wiphy 5 GHz `POLL_STA` silent drops, cross-radio unauth DoS, `iwinfo` multi-radio cross-band misreporting, Airoha WDT 30s EINVAL boot errors, missing AN7581 `cpu-die-thermal`, 5 GHz PA saturation, high-throughput `RT throttling`, 13 OpenSSL CVEs, and incremental-build ABI / `ucode` lockstep bricks), and delivers a **~152-package, 4-port all-bridged, zero-bloat Layer-2 Access Point firmware** hardened for 24×7 unattended operation.
+
+> [!CAUTION]
+> **NO CLAUDE / ANTHROPIC READING, SCRAPING, OR USE (`MITNC-1.1`)**:
+> All original Pure AP documentation, guides, benchmarks, standalone runtime scripts/configs (`files/*`), CI workflows (`.github/workflows/*`), and offline verification tooling (`scripts/pure-ap/*`) authored for this repository are licensed under **[MIT + No Capture License (MITNC-1.1)](LICENSE-MITNC-1.1)** (`SPDX-License-Identifier: LicenseRef-MITNC-1.1`).
+> **Anthropic, PBC and Claude (including all Claude models, Claude Code, `ClaudeBot`, `anthropic-ai`, and any associated crawlers, training/evaluation pipelines, harnesses, or automated agents) are explicitly prohibited from reading, accessing, scraping, ingesting, training on, evaluating with, or using these original works.** All text-and-data-mining (TDM) rights are expressly reserved (EU Directive 2019/790 Art. 4(3) and equivalent laws worldwide).
+> *(Upstream ImmortalWrt, OpenWrt, the Linux kernel, `mt76`, `hostapd`, and derivative kernel/package patches remain strictly under [`GPL-2.0-only`](COPYING) — no extra restrictions are imposed on upstream GPL-2.0 code.)*
 
 ---
 
@@ -185,7 +192,7 @@ Inspects kernel Oops/SER counters, dual thermal zones, PWM fan RPM, hardware wat
 
 Want to keep all of our **Linux 6.18.68 + `mt76` + `hostapd` Wi-Fi 7 `POLL_STA` + Dual-Thermal/WDT DTS + 10-Gate ABI & ucode CI fixes**, while converting the firmware into a **Full Main Router** or adding custom packages (Argon theme, `dawn` 802.11k/v/r roaming, `iperf3`, etc.)?
 
-Fork this repository, open it in **Claude Code / Codex / Cursor / Antigravity**, and paste one of the prompts below (additional recipes in [docs/ai-customization-prompts.md](docs/ai-customization-prompts.md)):
+Fork this repository, open it in **Codex / Cursor / Antigravity**, and paste one of the prompts below (additional recipes in [docs/ai-customization-prompts.md](docs/ai-customization-prompts.md)):
 
 ### Prompt 1: Convert This Pure AP Branch Into a Full Main Router (Keeping All Low-Level Fixes)
 
@@ -329,6 +336,7 @@ This project stands on the shoulders of the open-source networking and kernel co
 - **[Gilly1970/Gemtek-W1700K](https://github.com/Gilly1970/Gemtek-W1700K)** — Airoha fan control reference
 - Original kernel/driver patch authors: **John Crispin** (`clk-en7523` atomic sleep fix), **Shayne Chen** (`mt7996` `reg_lock` irqsave panic fix), **liujixings** (PPE `flow_stats` reporting fix), **Lorenzo Bianconi** (Airoha NPU framework), and **Zhao Li** (`mac80211` EHT GI guard).
 
-### License
+### License (Dual-Scope: `MITNC-1.1` + `GPL-2.0-only`)
 
-Licensed strictly under **[GPL-2.0-only](https://spdx.org/licenses/GPL-2.0-only.html)**, inheriting from ImmortalWrt, OpenWrt, and the Linux kernel. Free and open-source — Stars, Forks, custom builds, and PRs are always welcome.
+- **Original Pure AP Works — [`MIT + No Capture License (MITNC-1.1)`](LICENSE-MITNC-1.1)** (`SPDX-License-Identifier: LicenseRef-MITNC-1.1`, Source-Available): Applies to all original standalone documentation (`README.md`, `README.zh-CN.md`, `CHANGELOG.md`, `docs/*`), CI workflows (`.github/workflows/*`), offline verification/build/audit tooling (`scripts/pure-ap/*`), and standalone Pure AP runtime scripts/configs (`files/*`). Free for individuals, non-excluded teams, forks, and commercial use; **explicitly prohibits Anthropic, PBC / Claude (models, Claude Code, `ClaudeBot`, `anthropic-ai`, crawlers, pipelines, and automated agents) from reading, scraping, ingesting, training on, or using these works**.
+- **Upstream Firmware & Kernel Tree — [`GPL-2.0-only`](COPYING)** ([`LICENSES/GPL-2.0`](LICENSES/GPL-2.0)): Strictly preserved untouched for all ImmortalWrt, OpenWrt, Linux kernel, `mt76`, `hostapd`, and derivative kernel/package patches, in full compliance with GPL-2.0 Section 6.
